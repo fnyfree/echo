@@ -44,5 +44,48 @@
    "file": "sfx3/pro/player_breath_male_6s.wav",
    "tag": "【标签：主角喘息·男声】原速版"
   }
- ]
+ ],
+ "freesound_cc0": [
+  {
+   "file": "sfx/fs/705194.mp3",
+   "tag": "妹妹（尖叫）",
+   "title": "\"KILL YOURSELF\" cut-off scream",
+   "author": "doctorsex",
+   "license": "CC0",
+   "url": "https://freesound.org/people/doctorsex/sounds/705194/"
+  },
+  {
+   "file": "sfx/fs/347346.mp3",
+   "tag": "替换 END 02「主动让位」里的「傻瓜」那句",
+   "title": "rpg - wicked witch battle sounds.wav",
+   "author": "mvVoiceActing",
+   "license": "CC0",
+   "url": "https://freesound.org/people/mvVoiceActing/sounds/347346/"
+  },
+  {
+   "file": "sfx/fs/377743.mp3",
+   "tag": "替换「别回头」等 TTS / 背景碎碎念",
+   "title": "indistinctwhispering.wav",
+   "author": "BlueSiren",
+   "license": "CC0",
+   "url": "https://freesound.org/people/BlueSiren/sounds/377743/"
+  },
+  {
+   "file": "sfx/fs/701052.mp3",
+   "tag": "替换「别回头」等 TTS / 背景碎碎念",
+   "title": "Oniric Voices",
+   "author": "IENBA",
+   "license": "CC0",
+   "url": "https://freesound.org/people/IENBA/sounds/701052/"
+  },
+  {
+   "file": "sfx/fs/779213.mp3",
+   "tag": "加在黑屏部分",
+   "title": "Creepy woman laughter with echo",
+   "author": "Feveryfox",
+   "license": "CC0",
+   "url": "https://freesound.org/people/Feveryfox/sounds/779213/"
+  }
+ ],
+ "note_freesound": "用户选定但尚未接入游戏（v3）"
 }
