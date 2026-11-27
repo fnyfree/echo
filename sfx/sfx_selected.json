@@ -1,0 +1,48 @@
+{
+ "selected": [
+  {
+   "file": "sfx2/wood_crack01-mp3.m4a",
+   "tag": "【标签：破裂】"
+  },
+  {
+   "file": "sfx2/door_open01.m4a",
+   "tag": "【标签：开门】"
+  },
+  {
+   "file": "sfx/sel/kit_quiet_mechanical-lock-light.wav",
+   "tag": "【标签：电流】已调小 -8dB"
+  },
+  {
+   "file": "sfx/sel/kit_quiet_mechanical-lock-heavy.wav",
+   "tag": "【标签：类似妹妹叫】已调小 -8dB"
+  },
+  {
+   "file": "sfx/sel/kit_quiet_notification-failure-knock.wav",
+   "tag": "【标签：老式电视机电流】已调小 -8dB"
+  },
+  {
+   "file": "sfx/wm_wood_slam_01.opus",
+   "tag": "【标签：敲门声】"
+  },
+  {
+   "file": "sfx/atmosphere_2.opus",
+   "tag": "【标签：背景】"
+  },
+  {
+   "file": "sfx/bf_glass_breaking_01.opus",
+   "tag": "【标签：二周目聊天屏幕破裂声音】"
+  },
+  {
+   "file": "sfx3/gl_sp_break1.opus",
+   "tag": "【标签：399进房间→屏幕破裂】"
+  },
+  {
+   "file": "sfx3/pro/player_scared_male.wav",
+   "tag": "【标签：主角喘息·男声】急促版"
+  },
+  {
+   "file": "sfx3/pro/player_breath_male_6s.wav",
+   "tag": "【标签：主角喘息·男声】原速版"
+  }
+ ]
+}
