@@ -418,6 +418,19 @@ button{font-family:inherit}
   border-color:#dfdfdf #808080 #808080 #dfdfdf;font-size:12px;padding:4px 10px;cursor:pointer;color:#000}
 #snd.off{color:#888;border-style:inset}
 
+/* ============ 压抑层 ============ */
+#periCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#rot{position:fixed;inset:0;z-index:899;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse 72% 66% at 50% 50%,rgba(0,0,0,.06) 0%,rgba(0,0,0,.12) 45%,rgba(0,0,0,.6) 100%)}
+#scan{transition:opacity 9s}
+#scan.deep{opacity:.68}
+.wbtn.held{color:#a0a0a0;cursor:not-allowed}
+#reflect.glass{background:transparent}
+#reflect canvas{will-change:transform}
+#reflect.lit canvas{filter:blur(1px) brightness(2.2) contrast(1.15);-webkit-filter:blur(1px) brightness(2.2) contrast(1.15)}
+#shotB.back{transition:transform 2.6s cubic-bezier(.32,.08,.24,1),opacity .55s;transform:translateX(-18%);opacity:0}
+#shotA.back{transition:transform 2.6s cubic-bezier(.32,.08,.24,1),opacity .55s;transform:translateX(0);opacity:1}
+
 @media (max-width:620px){
   #chatwin{left:3vw;top:4vh;transform:none;width:94vw;height:88svh}
   #icons .ico{width:74px}
@@ -704,21 +717,8 @@ function drawAvatar(ex,ey){
   $("#avav").innerHTML=s;
 }
 drawAvatar();
-/* 眼珠极小幅地追着光标走（二周目从一开始就开；一周目第二幕起） */
-var eyeRaf=false,lastMX=0,lastMY=0;
-window.addEventListener("mousemove",function(e){
-  lastMX=e.clientX;lastMY=e.clientY;
-  if(eyeRaf)return;eyeRaf=true;
-  requestAnimationFrame(function(){
-    eyeRaf=false;
-    if(!S.opened||S.finished)return;
-    if(!(S.ph>=2||LOOP.runs>=2))return;
-    var r=$("#avav").getBoundingClientRect();
-    var dx=lastMX-(r.left+r.width/2),dy=lastMY-(r.top+r.height/2),d=Math.hypot(dx,dy)||1;
-    var k=Math.min(.5,d/240),nx=dx/d*k,ny=dy/d*k;
-    if(Math.abs(nx-EYE.x)>.04||Math.abs(ny-EYE.y)>.04){EYE.x=nx;EYE.y=ny;drawAvatar();drawSisAvatar();}
-  });
-});
+/* 眼珠追着光标走（从开机就追）。追法、还有「偶尔不看光标」，都写在后面的「压抑层」里 */
+var lastMX=0,lastMY=0;
 var eyeCells=[[5,3],[5,8]];
 function corruptAvatar(n,red){
   for(var i=0;i<n;i++){
@@ -978,8 +978,8 @@ function faceForward(){
   }else if(L.setOrientation){L.setPosition(0,0,0);L.setOrientation(0,0,-1,0,1,0);}
 }
 /* 贴着左后方耳朵的一口呼气，慢慢挪到正后方 */
-function closeBreath(){
-  var t=AC.currentTime,len=1.5;
+function closeBreath(vol){
+  var t=AC.currentTime,len=1.5,v=(vol==null?0.9:vol);              /* 不传音量就是原来的大小 */
   var pn=hrtfPanner(-0.26,0.02,0.10);
   posRamp(pn,-0.04,0.02,0.24,t+len);
   var nb=AC.createBuffer(1,Math.floor(AC.sampleRate*len),AC.sampleRate),ch=nb.getChannelData(0),lp=0;
@@ -992,7 +992,7 @@ function closeBreath(){
   var ns=AC.createBufferSource();ns.buffer=nb;
   var hp=AC.createBiquadFilter();hp.type="highpass";hp.frequency.value=260;
   var bp=AC.createBiquadFilter();bp.type="bandpass";bp.frequency.value=820;bp.Q.value=.7;
-  var g=AC.createGain();g.gain.value=.9;
+  var g=AC.createGain();g.gain.value=v;
   ns.connect(hp);hp.connect(bp);bp.connect(g);g.connect(pn);ns.start(t);
 }
 /* 指节敲在木头上，很轻，闷闷的 */
@@ -1117,6 +1117,12 @@ function tickClock(){
     return;
   }
   if(S.ph>=4){clockEl.textContent="03:33";clockEl.classList.add("bad");return;}
+  if(S.clockMin!=null){                                              /* 时钟跟着剧情跳（见「压抑层」） */
+    var cm=Date.now()<(S.clockSnapUntil||0)?S.fakeMin:S.clockMin+Math.floor((Date.now()-S.clockAt)/45000);
+    clockEl.textContent=(cm<600?"0":"")+Math.floor(cm/60)+":"+(cm%60<10?"0":"")+cm%60;
+    if(S.ph>=3&&S.startT)clockEl.title="你已经被看了 "+Math.floor((Date.now()-S.startT)/60000)+" 分钟";
+    return;
+  }
   var extra=S.startT?Math.floor((Date.now()-S.startT)/45000):0;
   var m=S.fakeMin+extra;
   if(S.ph>=3&&Math.random()<.3)m-=2;
@@ -1166,6 +1172,7 @@ function addRow(cls,bubHTML,tm,extra){
   var row=document.createElement("div");row.className="mrow "+cls;
   var b=document.createElement("div");b.className="bub"+(extra?(" "+extra):"");
   b.innerHTML=bubHTML;
+  dreadRow(cls,b);
   if(LOOP.runs>=2&&S.opened&&!S.finished){
     if(cls==="her"){S.herN=(S.herN||0)+1;b.style.maxWidth=Math.min(92,60+3.2*S.herN).toFixed(1)+"%";if(LEAK.on)leakSurge();}
     else if(cls==="me"){S.meN=(S.meN||0)+1;b.style.maxWidth=Math.max(34,72-3.5*S.meN).toFixed(1)+"%";}
@@ -1196,6 +1203,7 @@ async function herType(t,opt){
   while(S.herBusy){await sleep(120);}
   S.herBusy=true;
   var delay=620+t.length*38;
+  if(S.ph>=3)delay*=1.5;                                           /* 越到后面，她打字越慢 */
   if(S.ph>=4)delay*=1.45;
   if(opt.slow)delay=7500;
   if(opt.hold){delay=opt.hold;setTimeout(function(){if(S.herBusy)$("#status").innerHTML='<span>小音 正在输入<span class="dots"></span> <i style="color:#a01020;font-style:normal">(已输入 0 个字)</i></span>';},12000);}
@@ -1226,7 +1234,9 @@ async function herRecall(secretTxt,afterTxt){
 function buzzWindow(msg){
   glassTapAudio();
   chatwin.classList.remove("buzz");void chatwin.offsetWidth;chatwin.classList.add("buzz");
-  divider(msg||"【小音 从屏幕里面敲了敲你的玻璃】");
+  /* 出了声就不再配字幕：玻璃响了就是响了，不写「她敲了敲你的玻璃」。静音的时候、或者带「警告」的，才留字 */
+  if(msg&&msg.indexOf("警告")>=0)divider(msg);
+  else if(!S.sound||!AC)divider(msg||"【小音 从屏幕里面敲了敲你的玻璃】");
 }
 function renderChips(list){
   var box=$("#chips");box.innerHTML="";
@@ -1257,6 +1267,7 @@ function showEndCard(endKey){
     localStorage.setItem("echo_v2_loop",JSON.stringify({runs:LOOP.runs,sawEnd:true,escaped:false}));
   }catch(e){}
   var m=END_META[k];
+  if(k==="end1"&&quietEnd())m={tag:m.tag,title:"椅子后面",desc:"敲门的从来不在窗外。妹妹在楼下站了一整夜——屋里这个，从你坐下起就没出过声。",hint:m.hint};
   var cnt=Object.keys(END_META).filter(function(x){return !!got[x];}).length;
   $("#endTag").textContent=m.tag+"  (已收集 "+cnt+"/5)";
   $("#endTitle").textContent=m.title;
@@ -1264,7 +1275,7 @@ function showEndCard(endKey){
   var ghtml="";
   ["end1","end2","end3","end4","end5"].forEach(function(ek,idx){
     var em=END_META[ek],unlocked=!!got[ek];
-    ghtml+='<div class="eslot'+(unlocked?' got':'')+'"><b>'+(unlocked?('✓ 0'+(idx+1)+' · '+em.title):('🔒 0'+(idx+1)+' · ？？？'))+'</b>'+
+    ghtml+='<div class="eslot'+(unlocked?' got':'')+'"><b>'+(unlocked?('✓ 0'+(idx+1)+' · '+(ek===k?m.title:em.title)):('🔒 0'+(idx+1)+' · ？？？'))+'</b>'+
       '<span>'+(unlocked?em.tag.split("·")[1].trim():em.hint)+'</span></div>';
   });
   $("#endGrid").innerHTML=ghtml;
@@ -1672,6 +1683,7 @@ $("#taskChat").addEventListener("click",function(){
   if(S.opened&&!S.finished){chatwin.style.display="flex";chatwin.style.zIndex=(++topZ);}
 });
 $("#cclose").addEventListener("click",function(){
+  if(this.classList.contains("held"))return;                        /* 灰着的 ×：按了也没反应 */
   if(S.finaleArmed){shutdown();return;}
   if(S.opened&&!S.finished){
     logDiary("点击聊天框右上角 × 试图关闭小音");
@@ -2286,6 +2298,7 @@ async function camDeny(){
   await sleep(2600);
   red.style.transition="opacity 6s";red.style.opacity=".12";
   await herType("那我自己过来看。");
+  glassGhostIn();
 }
 /* 聊天框里最后几条消息：先裂成两半，再带着歪斜往下掉 */
 function chatCrumble(){
@@ -2422,6 +2435,7 @@ async function camAllow(){
   bk.style.opacity="0";
   await herType("看到你了。");
   await herType("……你身后那个，也在看你。");
+  glassGhostIn();
 }
 /* 摄像头开着时的底噪：一层很低的电流嗡嗡声 */
 function camHum(sec){
@@ -3024,6 +3038,7 @@ function slowBlink(){
    不是椭圆：长发直直垂着，头歪向你，脖子长得不对，肩膀窄，一半被屏幕边切掉。整片是糊的，像真的反光 */
 function crtReflect(){
   if(S.finished)return;
+  glassGhostOut(true);
   var cv=$("#reflectCv"),vw=window.innerWidth||960,vh=window.innerHeight||540;
   var W=Math.max(240,Math.round(vw/2)),H=Math.max(200,Math.round(vh/2));
   cv.width=W;cv.height=H;
@@ -3032,23 +3047,26 @@ function crtReflect(){
   setTimeout(function(){r.style.display="none";},170);
 }
 var REFL_Q=4.5;
-function reflectPaint(X,W,H,mk){
-  var s=Math.min(W,H),portrait=H>W*1.15;
-  /* 先在很小的画布上画，再放大两次：边缘自然就糊了（手机 Safari 不支持 ctx.filter） */
-  function soft(q,draw){
-    var w=Math.max(8,Math.ceil(W/q)),h=Math.max(8,Math.ceil(H/q)),lo=mk(w,h),c=lo.getContext("2d");
-    c.scale(w/W,h/H);draw(c);
-    var mw=Math.ceil(W/2),mh=Math.ceil(H/2),mid=mk(mw,mh),m=mid.getContext("2d");
-    m.imageSmoothingEnabled=true;
-    [[0,0],[.6,0],[0,.6],[.6,.6]].forEach(function(o){m.globalAlpha=.25;m.drawImage(lo,o[0],o[1],mw,mh);});
-    X.imageSmoothingEnabled=true;X.drawImage(mid,0,0,W,H);
-  }
-  X.fillStyle="#000";X.fillRect(0,0,W,H);
+function softDraw(X,W,H,mk,q,draw){                                  /* 先在很小的画布上画，再放大两次：边缘自然就糊了（手机 Safari 不支持 ctx.filter） */
+  var w=Math.max(8,Math.ceil(W/q)),h=Math.max(8,Math.ceil(H/q)),lo=mk(w,h),c=lo.getContext("2d");
+  c.scale(w/W,h/H);draw(c);
+  var mw=Math.ceil(W/2),mh=Math.ceil(H/2),mid=mk(mw,mh),m=mid.getContext("2d");
+  m.imageSmoothingEnabled=true;
+  [[0,0],[.6,0],[0,.6],[.6,.6]].forEach(function(o){m.globalAlpha=.25;m.drawImage(lo,o[0],o[1],mw,mh);});
+  X.imageSmoothingEnabled=true;X.drawImage(mid,0,0,W,H);
+}
+function reflGeo(W,H){
   /* 她的尺寸和位置：站在你右后方，身子一半在屏幕外 */
-  var rh=s*(portrait?.15:.105),bx=W-rh*.15,by=H*(portrait?.24:.2)+rh*3.4;
+  var s=Math.min(W,H),rh=s*(H>W*1.15?.15:.105),bx=W-rh*.15,by=H*(H>W*1.15?.24:.2)+rh*3.4;
   var nt=-.16,Ln=rh*2.7,tilt=-.5;
   var ntx=bx+Math.sin(nt)*Ln,nty=by-Math.cos(nt)*Ln;               /* 脖子顶 */
   var hcx=ntx-Math.sin(-tilt)*rh*.95,hcy=nty-Math.cos(tilt)*rh*.95;    /* 头歪过来 */
+  return {rh:rh,bx:bx,by:by,ntx:ntx,nty:nty,hcx:hcx,hcy:hcy,tilt:tilt};
+}
+function reflectPaint(X,W,H,mk){
+  function soft(q,draw){softDraw(X,W,H,mk,q,draw);}
+  var s=Math.min(W,H),portrait=H>W*1.15,G=reflGeo(W,H),rh=G.rh,bx=G.bx,by=G.by,ntx=G.ntx,nty=G.nty,hcx=G.hcx,hcy=G.hcy,tilt=G.tilt;
+  X.fillStyle="#000";X.fillRect(0,0,W,H);
   /* 1. 屏幕本身的一点灰光 + 她身后一道很暗的门光，好让黑头发看得出轮廓 */
   soft(6,function(c){
     var g=c.createRadialGradient(W*.42,H*.45,s*.05,W*.42,H*.5,s*.95);
@@ -3134,6 +3152,7 @@ function doorLight(on,dim){
 /* 回头贴脸：黑屏 120ms → 一张贴在屏幕上的脸 → 再黑 → 什么都没有 */
 function faceFlash(){
   if(S.finished)return;
+  if(!SLAM){nearReflectFlash();return;}                             /* 不贴脸：黑掉的屏幕上映出椅子后面的人 */
   var fb=$("#faceBack"),bk=$("#fpBlack");
   fb.style.backgroundImage="url("+imSlam.src+")";
   bk.style.transition="none";bk.style.opacity="1";
@@ -3198,7 +3217,8 @@ function loopHang(now){
   }
   for(i=0;i<HH.strands.length;i++){
     s=HH.strands[i];
-    if(t-HH.start>s.delay)s.len=Math.min(s.max,s.len+s.sp*dt*(.6+.8*lnz(s.seed,t*.7)));
+    if(HH.retract)s.len=Math.max(0,s.len-s.sp*dt*9);                /* 静默结局：头发垂到一半，又缩回去 */
+    else if(!HH.frozen&&t-HH.start>s.delay)s.len=Math.min(s.max,s.len+s.sp*dt*(.6+.8*lnz(s.seed,t*.7)));
     if(s.len<2)continue;
     var rx=cx+s.u*HH.ew,n=Math.max(2,Math.ceil(s.len/7)),pts=[];
     for(var j=0;j<=n;j++){
@@ -3220,7 +3240,7 @@ function loopHang(now){
       x.fillStyle="rgba(7,6,8,.95)";x.beginPath();x.ellipse(tip[0],tip[1]+1,s.w*.55,s.w*.8,0,0,6.283);x.fill();
       x.fillStyle="rgba(185,198,220,.5)";x.beginPath();x.arc(tip[0]-s.w*.2,tip[1],Math.max(.5,s.w*.18),0,6.283);x.fill();
       s.nextDrip-=dt;
-      if(s.nextDrip<=0&&tip[1]>0&&!HH.gone){s.nextDrip=rnd(1.5,4.5);HH.drips.push({x:tip[0],y:tip[1]+2,v:0,r:s.w*.5});}
+      if(s.nextDrip<=0&&tip[1]>0&&!HH.gone&&!HH.retract){s.nextDrip=rnd(1.5,4.5);HH.drips.push({x:tip[0],y:tip[1]+2,v:0,r:s.w*.5});}
     }
   }
   /* 从发梢上掉下去的水 */
@@ -3230,7 +3250,7 @@ function loopHang(now){
     x.fillStyle="rgba(150,162,184,.45)";x.beginPath();x.ellipse(dp.x,dp.y,dp.r,dp.r*2.2,0,0,6.283);x.fill();
   }
   /* 缩回去以后，头发也被扯出画面，就停 */
-  if(HH.gone&&now-HH.gone>900){HH.on=false;x.clearRect(0,0,W,H);$("#hangHair").style.display="none";}
+  if((HH.gone&&now-HH.gone>900)||(HH.retract&&now-HH.retract>2200)){HH.on=false;x.clearRect(0,0,W,H);$("#hangHair").style.display="none";}
 }
 /* 屏幕反光里的人：慢慢显影 7 秒，鼠标一动就没 */
 function crtReflectLinger(){
@@ -4335,7 +4355,7 @@ function powerThud(){
   g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.45);o.connect(g);g.connect(master);o.start(t);o.stop(t+.5);
   crackTick(.1);
 }
-function keyTick(){
+function termTick(){
   if(!AC||!S.sound)return;
   var t=AC.currentTime,n=Math.floor(AC.sampleRate*.018),nb=AC.createBuffer(1,n,AC.sampleRate),ch=nb.getChannelData(0);
   for(var i=0;i<n;i++)ch[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
@@ -4364,7 +4384,7 @@ async function fakeCrash(){
   for(var li=0;li<lines.length;li++){
     if(li){tx.appendChild(document.createElement("br"));await sleep(1700);}
     var sp=document.createElement("span");if(lines[li][1])sp.className=lines[li][1];tx.appendChild(sp);
-    for(var ci=0;ci<lines[li][0].length;ci++){sp.textContent+=lines[li][0].charAt(ci);keyTick();await sleep(rnd(130,250));}
+    for(var ci=0;ci<lines[li][0].length;ci++){sp.textContent+=lines[li][0].charAt(ci);termTick();await sleep(rnd(130,250));}
   }
   await sleep(900);
   var lg=S.finished?0:voxPlay("laugh",{vol:.38,pan:-.55,lp:2400});
@@ -4452,6 +4472,7 @@ function setPhase(n){
     corruptAvatar(6,false);
     if(typeof sisJumpTo==="function"){startSisDist();sisJumpTo(5);}
   }
+  dreadPhase(n);
   if(LOOP.runs>=2)ngPhase(n);
 }
 /* ===== 二周目专属：桌面与聊天栏「一样，但不对劲」 ===== */
@@ -4486,7 +4507,7 @@ var SCRIPT=[
         "上次你跟我说「"+escH(said)+"」。",
         "我一直留着呢。每个字都在。"];
       return ["欢迎回来呀 ♥ 这是你第 "+LOOP.runs+" 次点开我了。",
-        LOOP.sawEnd?"上次窗户玻璃被妹妹撞裂的时候，你吓得心率都乱了……可你还是又点开我了，对不对？":"上次话还没说完你就关掉网页逃跑啦，这次不准中途溜走了哦。"];
+        LOOP.sawEnd?(quietEnd()?"上次灯灭了又亮，你连头都没敢回。这次我不敲窗户了。":"上次窗户玻璃被妹妹撞裂的时候，你吓得心率都乱了……可你还是又点开我了，对不对？"):"上次话还没说完你就关掉网页逃跑啦，这次不准中途溜走了哦。"];
     }
     return ["这么晚还没睡呀？"];
   },chips:["睡不着","刚忙完"],chips2:["刚才窗户玻璃碎了！！","你和你妹妹到底是什么东西"],wait:1},
@@ -4502,7 +4523,7 @@ var SCRIPT=[
  {p:1,dyn:function(){
     if(LOOP.runs>=2)return ["按惯例，这一轮的契约信物也要收好哦——"];
     return ["今天累不累？给你个小礼物吧。"];
-  },gift:1,
+  },gift:1,ghostType:9000,
   say2Fn:function(){
     if(LOOP.runs>=2)return ["别想着退回来哦，这是用你电脑的电做的定位器 ♥"];
     return ["收好哦。"];
@@ -4572,6 +4593,7 @@ var SCRIPT=[
      t2.classList.remove("hidden");t2.classList.add("flash");
      t2.textContent="小音 (2) [私聊]";
      notify("回声ECHO · 内部协道","检测到室外节点「小音 (2)」已接入本楼局域网。");
+     clockJump(201);
      setTimeout(function(){if(!S.finished)showSisterWindow(true);},1000);
    }},
 
@@ -4586,7 +4608,7 @@ var SCRIPT=[
  {p:4,hush:4000,hushWait:1800,say:["手放开键盘。我替你写。"],ghost:"我自愿留下来陪小音和妹妹。",
    say2:["真乖。"],chips:["不是我打的！！"],chips2:["把键盘还给我！！"],wait:1},
  {p:4,echo:1,say:[],wait:0},
- {p:4,say:["睡觉时间到了。"],chips:[],wait:0,on:function(){armFinale();}}
+ {p:4,say:["睡觉时间到了。"],chips:[],wait:0,ghostType:7200,on:function(){armFinale();}}
 ];
 
 /* 测试用：直接从二周目第三幕开始（裂屏、漏液都在这一段） */
@@ -4626,6 +4648,8 @@ async function runEngine(){
     var b=SCRIPT[i];
     if(b.crash&&LOOP.runs>=2&&!S.finished)await fakeCrash();
     if(S.finished)return;
+    if(GH.on)glassGhostOut();                                       /* 玻璃上的人：她一开口（下一幕）就没了 */
+    if(b.ghostType&&!S.finished){await ghostType(b.ghostType);await sleep(2300);}   /* 「正在输入…」打了半天，什么都没发 */
     if(b.p>S.ph)setPhase(b.p);
     if(b.on)b.on();
     if(b.echo){if(S.ownSaid&&!S.finished)await herEcho(S.ownSaid);continue;}
@@ -4645,6 +4669,7 @@ async function runEngine(){
       await behindYou();
     }
     if(b.cam&&!S.finished){await sleep(900);await camAsk();}
+    if(GH.on&&!S.finished)await sleep(13500);                       /* 「你身后那个，也在看你。」——然后十几秒，她什么都不说 */
     if(b.gift){
       ding();
       addRow("her",'<span class="giftheart">'+heartSVG(30)+'</span><span style="margin-left:6px">送你一颗心。</span>');
@@ -5240,6 +5265,7 @@ async function fpsEnding(){
   await sleep(550);
   fpLine("#fplinesB","——",true);
   hangHairStart();
+  if(!SLAM){await quietEnding();return;}                            /* 不贴脸：她没爬上来。敲门的在背后 */
   await sleep(850);
   fpLine("#fplinesB","墙里。湿的。",true);
   await sleep(450);
@@ -5259,7 +5285,7 @@ async function fpsEnding(){
   sf.style.opacity="0.85";
   setTimeout(function(){sf.style.transition="opacity .18s";sf.style.opacity="0";},55);
   yardState="slam";slamStartT=skyT;
-  try{localStorage.setItem("echo_v2_loop",JSON.stringify({runs:LOOP.runs,sawEnd:true,escaped:false}));}catch(e){}
+  try{localStorage.setItem("echo_v2_loop",JSON.stringify({runs:LOOP.runs,sawEnd:true,escaped:false}));localStorage.setItem("echo_v2_end","slam");}catch(e){}
   if(voxPlay("sis_scream",{vol:1.5,rate:.9,lp:4600})){slamJumpAudio(true);voxPlay("sis_call",{vol:.9,rate:.78,lp:2200});}else slamJumpAudio();   /* 贴脸那一瞬：她的尖叫（稍降调、去刺耳）+ 低低那一声 + 撞上来的闷响 */
   await sleep(320);
   /* 玻璃被撞出蛛网裂纹 */
@@ -5290,6 +5316,529 @@ async function fpsEnding(){
   showEndCard(S.endOverride||"end1");
 }
 
+/* ================= 压抑层：不靠贴脸 =================
+   原版靠「脸突然糊到屏幕上 + 巨响」。这一层换一种吓法：东西一直在，只是不让你看清。
+   1) 余光里的人    2) 你点一下，身后也「嗒」一下     3) 屏幕四角一点点黑掉
+   4) 你的回答变成「好」   5) 时钟跟着剧情跳    6)「正在输入…」打了一半没了
+   7) 玻璃上的人    8) 结局：敲门的在背后，不在窗外
+   贴脸的那几下（回头的脸、窗外倒挂的头、砸窗）都还在：网址后面加 ?slam 就回到原样。 */
+var SLAM=/[?&]slam(&|=|$)/.test(location.search)||location.hash==="#slam";
+function mkCanvas(w,h){var c=document.createElement("canvas");c.width=w;c.height=h;return c;}
+function quietEnd(){try{return localStorage.getItem("echo_v2_end")==="quiet";}catch(e){return false;}}
+function dreadBusy(){
+  var cs=function(s){var e=$(s);return e?e.style.display:"";};
+  return S.finished||S.finaleArmed||CALL.on||cs("#crashOv")==="block"||cs("#camFeed")==="block"||
+    (cs("#camAsk")!==""&&cs("#camAsk")!=="none")||cs("#reflect")==="block"||!!$("#flood")||!!$("#callWin");
+}
+function dreadRow(cls,b){
+  if(cls==="her"){
+    S.lastDing=Date.now();
+    if(PERI.on&&PERI.hold)periVanish();                             /* 它不躲了：等她这句话说完再走 */
+    if(S.ph>=2&&Math.random()<.4)eyeStare(rnd(2200,3200));           /* 她说话的时候，眼睛看着你，不看光标 */
+  }else if(cls==="me"&&S.engineStarted&&!S.finished&&!S.typeOwn&&S.ph<4)(S.tonightMe||(S.tonightMe=[])).push(b);
+}
+function dreadPhase(n){
+  if(n===2){rotSet(.34,38);clockJump(173);PERI.next=Date.now()+rnd(20000,30000);}
+  else if(n===3){
+    rotSet(.62,40);clockJump(189);$("#scan").classList.add("deep");okStart();
+    setTimeout(clockSnap,rnd(20000,29000));
+  }else if(n===4){rotSet(.88,30);okAll();}
+}
+
+/* ===== 1) 余光里的人 =====
+   桌面角落站着一个人影。只在你鼠标停下来、眼睛盯着聊天框的时候，用几秒慢慢浮出来；
+   鼠标一动，它就没了——所以你只在余光里见得到它，转过去看总是空的。
+   看见的次数越多：它越大、浮出来越快、走得越慢；第五次起，它不躲了。 */
+var ACT={last:Date.now(),mx:-1,my:-1};
+var PERI={el:null,on:false,seen:0,next:Date.now()+25000,idle:4200,cx:0,cy:0,move:18,alpha:0,max:.8,t0:0,dur:5200,
+  w:0,h:0,dpr:1,fh:60,tilt:0,tiltTo:0,tiltAt:0,hold:false,goneT:null,raf:0,sp:null,sx:0,sy:0};
+/* 人形：正面站着，不动，全黑，没有脸。头小了一点，肩膀窄了一点，手垂得太低，头歪着 */
+function figureSprite(h,tilt){
+  var u=44,q=h/u,c=mkCanvas(Math.ceil(.5*u)+2,Math.ceil(1.14*u)+2),x=c.getContext("2d");
+  x.translate(c.width/2,1.135*u+1);x.scale(u,u);
+  x.fillStyle="rgba(2,5,7,.95)";
+  function poly(p){x.beginPath();p.forEach(function(pt,i){x[i?"lineTo":"moveTo"](pt[0],pt[1]);});x.closePath();x.fill();}
+  poly([[-.078,-.5],[-.012,-.5],[-.012,-.014],[-.078,-.014]]);        /* 腿 */
+  poly([[.012,-.5],[.078,-.5],[.078,-.014],[.012,-.014]]);
+  x.beginPath();x.ellipse(-.05,-.01,.038,.012,0,0,6.283);x.fill();    /* 脚 */
+  x.beginPath();x.ellipse(.052,-.01,.04,.012,0,0,6.283);x.fill();
+  poly([[-.105,-.865],[.105,-.865],[.085,-.6],[.086,-.47],[-.086,-.47],[-.085,-.6]]);   /* 身子 */
+  poly([[-.105,-.865],[-.128,-.86],[-.152,-.31],[-.126,-.3]]);         /* 手臂：垂得太低，离身子有一点缝 */
+  poly([[.105,-.865],[.128,-.86],[.152,-.315],[.126,-.305]]);
+  x.save();x.translate(0,-.86);x.rotate(tilt);                        /* 头和头发一起歪 */
+  poly([[-.019,-.11],[.019,-.11],[.019,.01],[-.019,.01]]);            /* 脖子 */
+  x.beginPath();x.moveTo(-.05,-.2);
+  x.bezierCurveTo(-.046,-.275,.046,-.275,.05,-.2);                     /* 头顶 */
+  x.bezierCurveTo(.1,-.2,.1,-.1,.095,.07);
+  x.lineTo(.066,.095);x.lineTo(-.06,.1);x.lineTo(-.092,.08);
+  x.bezierCurveTo(-.1,-.1,-.1,-.2,-.05,-.2);x.closePath();x.fill();   /* 头发：贴着头，垂到胸口 */
+  x.restore();
+  return {c:c,q:q,w:c.width,h:c.height};
+}
+function periClear(x,y){
+  var e=document.elementFromPoint(x,y);
+  return !e||e.id==="desktop"||e.id==="screen"||e.id==="wallNoise"||e.id==="wallBed"||e.id==="periCv";
+}
+function periSpawn(){
+  var d=$("#desktop"),W=d.clientWidth,H=d.clientHeight;if(W<520||H<300)return;
+  var n=PERI.seen,h=Math.min(150,(58+n*12)*Math.max(.8,Math.min(1.25,W/1300)));
+  var sx=ACT.mx>=0?(ACT.mx>W/2?-1:1):(Math.random()<.5?-1:1);          /* 站在离鼠标远的那一边 */
+  var R=Math.hypot(W,H)/2,cx=ACT.mx,cy=ACT.my,spot=null,i,side,fx,fy,top,low,peek,ok;
+  for(i=0;i<16&&!spot;i++){
+    side=i<8?sx:-sx;low=Math.random()<.55;peek=n>=3&&Math.random()<.3;
+    if(peek){                                                        /* 从聊天窗边上探出半个身子 */
+      var r=chatwin.getBoundingClientRect();
+      if(r.width<10)break;
+      fx=side>0?r.right+5:r.left-5;fy=r.bottom-rnd(6,Math.min(90,r.height*.2));
+    }else if(low){fx=side>0?rnd(W*.70,W*.93):rnd(Math.max(125,W*.05),W*.30);fy=H-rnd(14,46);}
+    else{fx=side>0?rnd(W*.77,W*.93):rnd(Math.max(125,W*.05),W*.22);fy=rnd(H*.46,H*.72);}
+    top=fy-h*1.14;
+    if(fx-h*.16<0||fx+h*.16>W||top<2)continue;
+    if(cx>=0&&Math.hypot(fx-cx,fy-h*.5-cy)<R*.8)continue;
+    ok=periClear(fx,top+4)&&periClear(fx,fy-3)&&periClear(fx+side*h*.12,fy-h*.5);
+    if(ok&&!peek)ok=periClear(fx-side*h*.12,fy-h*.5);               /* 探头的那一下，身子有一半本来就藏在窗后面 */
+    if(ok)spot={x:fx,y:fy};
+  }
+  if(!spot){PERI.next=Date.now()+4000;return;}
+  PERI.on=true;PERI.hold=n>=4;PERI.goneT=null;
+  PERI.sx=spot.x;PERI.sy=spot.y;PERI.cx=cx;PERI.cy=cy;
+  PERI.fh=h;PERI.dur=Math.max(2200,6500-n*800);PERI.max=Math.min(.95,.8+n*.05);
+  PERI.tilt=(Math.random()<.5?-1:1)*.05;PERI.tiltTo=PERI.tilt+(PERI.tilt>0?.11:-.11);
+  PERI.tiltAt=performance.now()+PERI.dur+800;
+  PERI.sp=figureSprite(h,PERI.tilt);
+  periResize();PERI.alpha=0;PERI.t0=performance.now();
+  cancelAnimationFrame(PERI.raf);PERI.raf=requestAnimationFrame(periLoop);
+  if(n>=2)periCue(spot.x/W*2-1);
+  logDiary(n?"又看见角落里那个人了（第 "+(n+1)+" 次）。没有出声":"第一次看见角落里站着的人");
+}
+function periResize(){
+  var d=$("#desktop");PERI.dpr=Math.min(2,window.devicePixelRatio||1);
+  PERI.w=d.clientWidth;PERI.h=d.clientHeight;
+  PERI.el.width=Math.round(PERI.w*PERI.dpr);PERI.el.height=Math.round(PERI.h*PERI.dpr);
+}
+function periLoop(now){
+  if(!PERI.on)return;
+  var k=Math.min(1,(now-PERI.t0)/PERI.dur);k=k*k*(3-2*k);
+  PERI.alpha=PERI.max*k;
+  if(now>=PERI.tiltAt){                                               /* 浮出来以后头再慢慢歪一点：余光里唯一一下「动」 */
+    var q=Math.min(1,(now-PERI.tiltAt)/900);q=q*q*(3-2*q);
+    PERI.sp=figureSprite(PERI.fh,PERI.tilt+(PERI.tiltTo-PERI.tilt)*q);
+  }
+  periDraw();
+  if(k<1||now<PERI.tiltAt+950)PERI.raf=requestAnimationFrame(periLoop);else PERI.raf=0;
+}
+function periDraw(){
+  var x=PERI.el.getContext("2d"),q=PERI.sp.q;
+  x.setTransform(PERI.dpr,0,0,PERI.dpr,0,0);x.clearRect(0,0,PERI.w,PERI.h);
+  x.globalAlpha=PERI.alpha;x.imageSmoothingEnabled=true;
+  x.drawImage(PERI.sp.c,PERI.sx-PERI.sp.w*q/2,PERI.sy-(PERI.fh*1.135+1)*q,PERI.sp.w*q,PERI.sp.h*q);
+}
+function periGone(hard){
+  if(!PERI.on||PERI.goneT)return;
+  if(PERI.hold)return;                                                /* 第五次起不躲了：鼠标怎么动、怎么点，它都在。等她下一句话 */
+  if(!hard&&PERI.seen>=3){PERI.goneT=setTimeout(function(){PERI.goneT=null;periVanish();},180);return;}   /* 第三次起：你动了，它才走 */
+  periVanish();
+}
+function periVanish(silent){
+  if(!PERI.on)return;
+  cancelAnimationFrame(PERI.raf);PERI.raf=0;
+  if(PERI.goneT){clearTimeout(PERI.goneT);PERI.goneT=null;}
+  var x=PERI.el.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,PERI.el.width,PERI.el.height);
+  PERI.on=false;PERI.alpha=0;PERI.sp=null;
+  if(silent)return;                                                  /* 结局一开始就悄悄收掉，不算一次「看见」 */
+  var n=++PERI.seen;
+  PERI.idle=rnd(3200,5200);
+  PERI.next=Date.now()+(S.ph>=4?rnd(16000,26000):rnd(26000,48000));
+  if(n===2)pushInterrupt("你在看什么？");
+  if(n===3){
+    tm399Row("墙角 · 不动","站立中 [无法结束]");
+    setTimeout(function(){pushInterrupt("……别管它。");},700);
+  }
+  if(n===5)logDiary("不再假装没看见它了。它也不用再躲了");
+}
+function periTick(){
+  if(PERI.on||!S.opened||S.finished||S.finaleArmed||S.ph<2||document.hidden||GH.on||dreadBusy())return;
+  if(S.ph===2&&PERI.seen>=2)return;                                   /* 第二幕最多两次，更近的留到第三幕 */
+  var now=Date.now();
+  if(now<PERI.next||now-ACT.last<PERI.idle)return;
+  periSpawn();
+}
+/* 它出现的那一下，那一侧很远的地方有一声很轻的木头响：把你的眼睛引过去，它正好没了 */
+function periCue(pan){
+  if(!AC||!S.sound||Date.now()<quietUntil)return;
+  var t=AC.currentTime+.05,pn=hrtfPanner(clamp(pan,-1,1)*1.6,-.45,-.9);
+  var nb=AC.createBuffer(1,Math.floor(AC.sampleRate*.02),AC.sampleRate),ch=nb.getChannelData(0);
+  for(var i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*Math.pow(1-i/ch.length,3);
+  var ns=AC.createBufferSource();ns.buffer=nb;
+  var bp=AC.createBiquadFilter();bp.type="bandpass";bp.frequency.value=rnd(700,1100);bp.Q.value=6;
+  var g=AC.createGain();g.gain.value=.5;
+  ns.connect(bp);bp.connect(g);g.connect(pn);ns.start(t);
+}
+/* 任务管理器里多出来的那一行：第三个人。结束不了 */
+function tm399Row(where,state){
+  var tr=$("#tm399Row");
+  if(!tr){
+    tr=document.createElement("tr");tr.className="bad";tr.id="tm399Row";
+    tr.innerHTML='<td>ECHO_0.EXE (399)</td><td id="tm399Loc"></td><td id="tm399St"></td>';
+    var sis=$("#tmLoc");if(!sis)return;
+    sis.parentNode.parentNode.insertBefore(tr,sis.parentNode.nextSibling);
+    logDiary("任务管理器刷新：多了一个结束不了的进程");
+  }
+  $("#tm399Loc").textContent=where;$("#tm399St").textContent=state;
+}
+(function periSetup(){
+  var c=document.createElement("canvas");c.id="periCv";
+  var bed=$("#wallBed");bed.parentNode.insertBefore(c,bed.nextSibling);
+  PERI.el=c;
+  window.addEventListener("resize",function(){if(PERI.on)periVanish();});
+  ["mousemove","pointerdown","keydown","touchstart","wheel"].forEach(function(ev){
+    window.addEventListener(ev,function(e){
+      ACT.last=Date.now();
+      if(ev==="mousemove"&&e.clientX!=null){ACT.mx=e.clientX;ACT.my=e.clientY;}
+      if(PERI.on){
+        if(ev!=="mousemove")periGone(true);
+        else if(Math.hypot(e.clientX-PERI.cx,e.clientY-PERI.cy)>PERI.move)periGone(false);
+      }
+    },{capture:true,passive:true});
+  });
+  setInterval(periTick,600);
+})();
+
+/* ===== 2) 你点一下，身后半秒后也「嗒」一下 =====
+   很轻，左后方。不是每次都有。第三幕起，有时候你点一下，它回两下。 */
+var ECH={pn:null};
+function echoTick(delay,vol){
+  if(!AC||!S.sound||!master)return;
+  var t=AC.currentTime+(delay||0);
+  if(!ECH.pn)ECH.pn=hrtfPanner(-.62,-.08,.38);
+  var n=Math.floor(AC.sampleRate*.008),nb=AC.createBuffer(1,n,AC.sampleRate),ch=nb.getChannelData(0);
+  for(var i=0;i<n;i++)ch[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.5);
+  var ns=AC.createBufferSource();ns.buffer=nb;
+  var bp=AC.createBiquadFilter();bp.type="bandpass";bp.frequency.value=rnd(2100,2900);bp.Q.value=2.4;
+  var g=AC.createGain();g.gain.value=vol;
+  ns.connect(bp);bp.connect(g);g.connect(ECH.pn);ns.start(t);
+  var o=AC.createOscillator(),og=AC.createGain();o.type="sine";
+  o.frequency.setValueAtTime(rnd(150,190),t);o.frequency.exponentialRampToValueAtTime(80,t+.03);
+  og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(vol*1.3,t+.003);og.gain.exponentialRampToValueAtTime(.0001,t+.045);
+  o.connect(og);og.connect(ECH.pn);o.start(t);o.stop(t+.05);
+}
+document.addEventListener("pointerdown",function(){
+  if(!AC||!S.sound||!S.opened||S.finished||Date.now()<quietUntil||dreadBusy())return;
+  if(Math.random()>(S.ph>=3?.8:.55))return;
+  var d=rnd(.34,.5);echoTick(d,.14);
+  if(S.ph>=3&&Math.random()<.22)echoTick(d+rnd(.1,.16),.1);
+},{capture:true});
+/* ===== 屋里的动静：很久才有一下，只有一下，然后又是很久 ===== */
+var HOUSE={next:0};
+function weightSettle(x,y,z){                                        /* 沙发被压了一下：有人在你身后坐下了 */
+  if(!AC||!S.sound)return;
+  var t=AC.currentTime+.05,pn=hrtfPanner(x,y,z),D=.75,n=Math.floor(AC.sampleRate*D);
+  var nb=AC.createBuffer(1,n,AC.sampleRate),ch=nb.getChannelData(0);
+  for(var i=0;i<n;i++)ch[i]=Math.random()*2-1;
+  var ns=AC.createBufferSource();ns.buffer=nb;
+  var lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.setValueAtTime(180,t);lp.frequency.linearRampToValueAtTime(320,t+.25);lp.frequency.linearRampToValueAtTime(120,t+D);
+  var g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.5,t+.16);g.gain.linearRampToValueAtTime(.3,t+.4);g.gain.exponentialRampToValueAtTime(.0001,t+D);
+  ns.connect(lp);lp.connect(g);g.connect(pn);ns.start(t);ns.stop(t+D+.02);
+  var o=AC.createOscillator(),og=AC.createGain(),bp=AC.createBiquadFilter();o.type="sawtooth";   /* 弹簧很闷地吱一声 */
+  o.frequency.setValueAtTime(rnd(96,120),t+.08);o.frequency.linearRampToValueAtTime(rnd(70,84),t+.5);
+  bp.type="bandpass";bp.frequency.value=420;bp.Q.value=6;
+  og.gain.setValueAtTime(.0001,t+.08);og.gain.linearRampToValueAtTime(.07,t+.2);og.gain.exponentialRampToValueAtTime(.0001,t+.6);
+  o.connect(bp);bp.connect(og);og.connect(pn);o.start(t+.08);o.stop(t+.65);
+}
+setInterval(function houseTick(){
+  if(!AC||!S.sound||!S.opened||S.finished||S.finaleArmed||S.ph<2||document.hidden||dreadBusy())return;
+  var now=Date.now();
+  if(!HOUSE.next)HOUSE.next=now+rnd(38000,65000);
+  if(now<HOUSE.next||now<quietUntil+1500||now-ACT.last<3500||now-(S.lastDing||0)<2500)return;
+  HOUSE.next=now+rnd(50000,95000);
+  var r=Math.random();
+  if(r<.34)weightSettle(.55,-.25,1.15);
+  else if(r<.72&&S.ph>=3&&master)closeBreath(.3);                    /* 很轻的一口呼气，左后方 */
+  else echoTick(rnd(.1,.3),.12);                                     /* 谁都没碰鼠标。身后「嗒」了一下 */
+},900);
+
+/* ===== 3) 屏幕一点点烂掉：四角先黑，黑的地方越来越大。聊天窗成了屋里唯一亮的东西 ===== */
+var ROT=0;
+(function(){var r=document.createElement("div");r.id="rot";document.body.appendChild(r);
+  if(!SLAM){var ge=$("#gateEnd > div > div:last-child");if(ge)ge.textContent="（建议戴耳机。没有东西会扑到脸上）";}
+})();
+function rotSet(v,sec){
+  if(v<=ROT)return;ROT=v;var r=$("#rot");
+  r.style.transition="opacity "+sec+"s linear";r.style.opacity=String(v);
+}
+setInterval(function dreadTick(){                                   /* 一秒钟看一眼：进结局了，这些都收掉 */
+  if(PERI.on&&(S.finished||S.finaleArmed))periVanish(true);
+  if(GH.on&&S.finished)glassGhostOut(true);
+  if(ROT&&S.finished&&$("#flood")===null){$("#rot").style.transition="opacity 1.5s";$("#rot").style.opacity="0";ROT=0;}
+},1000);
+
+/* ===== 4) 你的回答 =====
+   聊天记录往上翻，前面 399 天你回的全是「好」。
+   第三幕起，今晚你亲手选的那些回答，一条一条，不出声地也变成「好」。 */
+var OKT={t:null,n:0,next:0};
+function okOne(b){
+  var tm=b.querySelector(".tm");b.textContent="好";if(tm)b.appendChild(tm);
+  b.dataset.ok="1";OKT.n++;
+  logDiary("今晚的回答改写成「好」"+OKT.n+"/"+S.tonightMe.length);
+  if(OKT.n>=S.tonightMe.length)logDiary("今晚的回答已全部归档。和前面 399 个一样");
+}
+function okTick(){
+  if(S.finished||!S.tonightMe){clearInterval(OKT.t);OKT.t=null;return;}
+  if(S.ph<3||Date.now()<OKT.next)return;
+  var L=log.getBoundingClientRect(),pick=null,i,b,r;
+  for(i=0;i<S.tonightMe.length;i++){
+    b=S.tonightMe[i];if(b.dataset.ok)continue;
+    r=b.getBoundingClientRect();
+    if(r.height&&(r.bottom<L.top+8||r.top>L.bottom-8)){pick=b;break;}   /* 先改已经滚出视野的那些 */
+    if(!pick)pick=b;
+  }
+  if(pick){okOne(pick);OKT.next=Date.now()+rnd(12000,19000);}
+}
+function okStart(){if(!OKT.t)OKT.t=setInterval(okTick,2500);}
+function okAll(){(S.tonightMe||[]).forEach(function(b){if(!b.dataset.ok)okOne(b);});}
+
+/* ===== 5) 时钟跟着剧情跳：你看它的时候，它已经走到你以为的后面去了 ===== */
+function clockJump(min){
+  S.clockMin=Math.max(S.clockMin||S.fakeMin,min);S.clockAt=Date.now();tickClock();
+}
+function clockSnap(){
+  if(S.finished||S.ph<3)return;
+  S.clockSnapUntil=Date.now()+1700;tickClock();setTimeout(tickClock,1800);   /* 有一次它跳回 02:47，停了一秒多，又跳回去 */
+}
+
+/* ===== 6)「正在输入…」打了半天，什么都没发 ===== */
+async function ghostType(ms){
+  while(S.herBusy){await sleep(120);}
+  if(S.finished)return;
+  S.herBusy=true;setStatus(true);
+  await sleep(ms);
+  setStatus(false);S.herBusy=false;
+}
+
+/* ===== 眼睛：追着光标走，但慢半拍，像是在「看」；有时候不看光标——看你，或者看你肩膀后面 ===== */
+var EYET={awayT:0,ax:0,ay:0,next:0,stare:0};
+window.addEventListener("mousemove",function(e){lastMX=e.clientX;lastMY=e.clientY;});
+function eyeStare(ms){EYET.awayT=Date.now()+ms;EYET.ax=0;EYET.ay=0;EYET.stare=EYET.awayT+6000;}
+setInterval(function eyeTick(){
+  if(!S.opened||S.finished)return;
+  var a=$("#avav").getBoundingClientRect();if(a.width<2)return;
+  var now=Date.now(),tx,ty,st;
+  if(now<EYET.awayT){tx=EYET.ax;ty=EYET.ay;}
+  else{
+    if(now>=EYET.next){
+      st=EYET.stare>now||Math.random()<.3;
+      EYET.awayT=now+(st?rnd(2400,3600):rnd(1300,2400));
+      if(st){EYET.ax=0;EYET.ay=0;}
+      else if(Math.random()<.5){EYET.ax=.5;EYET.ay=-.42;}
+      else{EYET.ax=-.3;EYET.ay=.5;}
+      EYET.next=now+rnd(13000,26000);
+      tx=EYET.ax;ty=EYET.ay;
+    }else{
+      var dx=lastMX-(a.left+a.width/2),dy=lastMY-(a.top+a.height/2),d=Math.hypot(dx,dy)||1,k=Math.min(.5,d/240);
+      tx=dx/d*k;ty=dy/d*k;
+    }
+  }
+  EYE.x+=(tx-EYE.x)*.17;EYE.y+=(ty-EYE.y)*.17;
+  drawAvatar();drawSisAvatar();
+},70);
+
+/* ===== 一闪而过的字：看见了，没看清 ===== */
+function flickerText(el,text,ms){
+  if(!el)return;var old=el.textContent;el.textContent=text;
+  setTimeout(function(){if(el.textContent===text)el.textContent=old;},ms);
+}
+var FLK={next:0,n:0};
+setInterval(function flickTick(){
+  if(!S.opened||S.finished||S.ph<2||document.hidden||dreadBusy())return;
+  var now=Date.now();
+  if(!FLK.next)FLK.next=now+rnd(24000,40000);
+  if(now<FLK.next||FLK.n>=6)return;
+  var T=[[$("#icoPC .lab"),"你的房间"],[$("#icoBin .lab"),"都在里面"],[$("#icoEcho .lab"),"别关"],
+         [$("#ctitle"),"小音 - 回声ECHO [她在你椅子后面]"],[$("#cst"),"在线 · 看着你椅子后面"]].filter(function(t){return t[0]&&t[0].getBoundingClientRect().width>0;});
+  if(!T.length)return;
+  var p=pick(T);FLK.n++;FLK.next=now+rnd(38000,70000);
+  flickerText(p[0],p[1],rnd(70,110));
+},800);
+
+/* ===== × ：你在上面停了一下，它就灰了。按了也没反应。过一会儿又好了 ===== */
+(function(){
+  var t=null,b=$("#cclose");
+  b.addEventListener("mouseenter",function(){
+    if(!S.opened||S.finished||S.finaleArmed||S.ph<3)return;
+    clearTimeout(t);t=setTimeout(function(){
+      if(S.finished)return;
+      b.classList.add("held");logDiary("鼠标在 × 上停了一下。× 灰了");
+      setTimeout(function(){b.classList.remove("held");},5200);
+    },1100);
+  });
+  b.addEventListener("mouseleave",function(){clearTimeout(t);});
+})();
+/* 开机前在桌面上磨蹭：她等不了太久 */
+setTimeout(function(){if(!S.opened)$("#bootHint").textContent="↑ 打开。";},17000);
+setTimeout(function(){if(!S.opened)$("#bootHint").textContent="↑ 她在等。";},36000);
+
+/* ===== 7) 玻璃上的人 =====
+   她说「你身后那个，也在看你」。然后十几秒里，屏幕玻璃上慢慢映出一个站在你右后方的人。
+   不动，不消失，鼠标怎么动都在。直到她再说下一句话，一下子没了。 */
+var GH={on:false};
+function glassGhostIn(){
+  if(GH.on||S.finished)return;GH.on=true;
+  var r=$("#reflect"),cv=$("#reflectCv"),vw=window.innerWidth||960,vh=window.innerHeight||540;
+  var W=Math.max(240,Math.round(vw/2)),H=Math.max(200,Math.round(vh/2)),G;
+  cv.width=W;cv.height=H;cv.style.transition="";cv.style.transform="";
+  G=reflGeo(W,H);
+  softDraw(cv.getContext("2d"),W,H,mkCanvas,REFL_Q,function(c){reflectHer(c,W,H,G.rh,G.bx,G.by,G.ntx,G.nty,G.hcx,G.hcy,G.tilt);});
+  r.classList.remove("lit");r.classList.add("glass");
+  r.style.transition="opacity 11s";r.style.opacity="0";r.style.display="block";
+  void r.offsetWidth;r.style.opacity=".5";
+  logDiary("没有回头。玻璃上映出沙发后面站着的人");
+}
+function glassGhostOut(now){
+  if(!GH.on)return;GH.on=false;var r=$("#reflect");
+  r.style.transition=now?"none":"opacity .9s";r.style.opacity="0";
+  setTimeout(function(){if(!GH.on){r.style.display="none";r.classList.remove("glass");r.style.transition="";}},now?30:1000);
+}
+/* 椅子后面那个人：只画轮廓。歪向你的头、直直垂下去的头发、窄肩、垂着的一条胳膊，全黑；
+   脸在暗处，只有一只眼睛上一点湿的反光。tilt 是头歪的角度（负数＝朝你歪），k 越大她离你越近 */
+function herClose(X,W,H,tilt,k){
+  var s=Math.min(W,H),u=s*.11*k,nx=W*.63,ny=H*.56,ct=Math.cos(tilt),st=Math.sin(tilt);
+  var cx=nx+st*u*1.45,cy=ny-ct*u*1.45;                                /* 头的中心：脖子顶上，跟着一起歪 */
+  function C(x,y){return [cx+(x*ct-y*st)*u,cy+(x*st+y*ct)*u];}        /* 以头为中心、跟着头歪的坐标 */
+  var a=C(-.72,-.3),b=C(.78,-.3),p=[nx,ny];
+  X.fillStyle="#000";X.fillRect(0,0,W,H);
+  softDraw(X,W,H,mkCanvas,7,function(c){                              /* 她身后很暗的一点光，只够把轮廓衬出来 */
+    var g=c.createRadialGradient(nx+u*.8,ny-u*.8,0,nx+u*.8,ny-u*.8,s*1.1);
+    g.addColorStop(0,"rgba(96,103,118,.6)");g.addColorStop(.5,"rgba(58,63,74,.34)");g.addColorStop(1,"rgba(0,0,0,0)");
+    c.fillStyle=g;c.fillRect(0,0,W,H);
+  });
+  softDraw(X,W,H,mkCanvas,4,function(c){                              /* 她：全黑 */
+    c.fillStyle="rgba(3,4,7,1)";
+    c.beginPath();c.moveTo(a[0],a[1]);                                /* 头发在身后那一层：从头两侧直直垂下去，不跟着头歪 */
+    c.quadraticCurveTo(a[0]-u*.8,a[1]+u*1.5,a[0]-u*.55,a[1]+u*2.3);c.lineTo(a[0]-u*.15,a[1]+u*2.55);
+    c.lineTo(b[0]-u*.1,b[1]+u*3.6);c.lineTo(b[0]+u*.4,b[1]+u*3.35);
+    c.quadraticCurveTo(b[0]+u*.9,b[1]+u*1.7,b[0],b[1]);c.closePath();c.fill();
+    c.beginPath();c.moveTo(p[0]-u*.3,p[1]+u*.05);                     /* 身子：肩膀窄；左边那条胳膊垂着，和身子之间留一条缝 */
+    c.quadraticCurveTo(nx-u*1.35,ny+u*.2,nx-u*2.0,ny+u*.55);c.lineTo(nx-u*2.05,ny+u*.8);c.lineTo(nx-u*1.95,H+4);
+    c.lineTo(nx-u*1.35,H+4);c.lineTo(nx-u*1.32,ny+u*.95);c.lineTo(nx-u*1.12,ny+u*1.0);c.lineTo(nx-u*1.15,H+4);
+    c.lineTo(W+4,H+4);c.lineTo(W+4,ny+u*.35);c.quadraticCurveTo(nx+u*1.5,ny+u*.15,p[0]+u*.3,p[1]+u*.05);c.closePath();c.fill();
+    c.beginPath();c.moveTo(p[0]-u*.23,p[1]+u*.1);c.lineTo(p[0]+u*.23,p[1]+u*.1);   /* 脖子 */
+    c.lineTo(p[0]+u*.23,p[1]-u*.5);c.lineTo(p[0]-u*.23,p[1]-u*.5);c.closePath();c.fill();
+    c.beginPath();c.ellipse(cx,cy,u*.96,u*1.12,tilt,0,6.283);c.fill(); /* 头，连着贴着头的那层头发 */
+    c.fillStyle="rgba(165,175,192,.34)";                              /* 一点湿的反光 */
+    c.beginPath();c.ellipse(cx-u*.32,cy-u*.14,u*.075,u*.042,-.3,0,6.283);c.fill();
+  });
+  softDraw(X,W,H,mkCanvas,9,function(c){                              /* 你：屏幕正前方，挡在她前面。更近，更糊，更暗 */
+    var yx=W*.36,yy=H*.7,yr=s*.2;
+    c.fillStyle="rgba(40,44,52,.55)";
+    c.beginPath();c.ellipse(yx,yy,yr*.86,yr,0,0,6.283);c.fill();
+    c.beginPath();c.moveTo(yx-yr*.42,yy+yr*.8);c.lineTo(yx-yr*.38,yy+yr*1.25);
+    c.quadraticCurveTo(yx-yr*2.9,yy+yr*1.45,yx-yr*3.4,H+4);c.lineTo(yx+yr*3.4,H+4);
+    c.quadraticCurveTo(yx+yr*2.9,yy+yr*1.45,yx+yr*.38,yy+yr*1.25);c.lineTo(yx+yr*.42,yy+yr*.8);c.closePath();c.fill();
+  });
+  X.fillStyle="rgba(255,255,255,.02)";for(var y=0;y<H;y+=3)X.fillRect(0,y,W,1);
+}
+/* 不贴脸版「回头」：黑屏 0.14 秒 → 黑玻璃里椅子后面那个人（一个全黑的轮廓，一点反光）0.42 秒 → 又黑 → 桌面回来了，像什么都没发生 */
+function nearReflectFlash(){
+  if(S.finished)return;
+  var r=$("#reflect"),cv=$("#reflectCv"),vw=window.innerWidth||960,vh=window.innerHeight||540;
+  var W=Math.max(240,Math.round(vw/2)),H=Math.max(200,Math.round(vh/2)),bk=$("#fpBlack");
+  cv.width=W;cv.height=H;cv.style.transition="";cv.style.transform="";
+  herClose(cv.getContext("2d"),W,H,-.4,1);
+  glassGhostOut(true);
+  r.classList.remove("glass");r.classList.add("lit");
+  r.style.transition="opacity .06s";r.style.opacity="";
+  bk.style.transition="none";bk.style.opacity="1";
+  setTimeout(function(){bk.style.opacity="0";r.style.display="block";if(AC&&S.sound){staticBurst(.4);dreadSting();}},140);
+  setTimeout(function(){r.style.display="none";bk.style.opacity="1";r.classList.remove("lit");},560);
+  setTimeout(function(){bk.style.opacity="0";},720);
+  logDiary("身后那口呼吸之后，黑掉的屏幕上映出椅子后面的人（0.42 秒）");
+}
+
+/* ===== 8) 静默结局（不贴脸）=====
+   她没有爬上来。窗顶垂下来的头发停住，又缩回去。
+   然后是三下很轻的敲门——不在窗户上，在你背后那扇门上。
+   你（不是你想）把头转回去：门关着，灯亮着，门口没有人。
+   面前这块屏幕灭了。黑玻璃里，映出椅子后面一直站着的那个人。 */
+async function quietEnding(){
+  var i,bk=$("#fpBlack"),r=$("#reflect"),cv=$("#reflectCv"),vw,vh,W,H;
+  try{
+    localStorage.setItem("echo_v2_loop",JSON.stringify({runs:LOOP.runs,sawEnd:true,escaped:false}));
+    localStorage.setItem("echo_v2_end","quiet");
+  }catch(e){}
+  await sleep(900);
+  fpLine("#fplinesB","太安静了。");
+  await sleep(2800);
+  if(tinNode){try{tinNode.o.stop();}catch(e){}tinNode=null;}        /* 连耳鸣都停了 */
+  await sleep(1300);
+  HH.frozen=performance.now();
+  await sleep(900);
+  HH.retract=performance.now();
+  if(AC&&S.sound)glassCreak();
+  await sleep(3000);
+  /* 三下很轻的敲门。不是窗户 */
+  if(AC)faceForward();
+  for(i=0;i<3;i++){
+    if(AC&&S.sound)softKnock(.14,.02,1.7,AC.currentTime+.05,.55);
+    setTimeout(function(){fps.classList.add("flinch");setTimeout(function(){fps.classList.remove("flinch");},320);},40);
+    await sleep(i<2?1550:2100);
+  }
+  fpLine("#fplinesB","背后。",true);
+  await sleep(1700);
+  /* 头转回去——不是你想转 */
+  shotB.classList.remove("enter");shotB.classList.add("back");
+  shotA.classList.remove("leave");shotA.classList.add("back");
+  roomOn=true;layoutRoom();loopRoom();
+  await sleep(2900);
+  fpLine("#fplines","门关着。");
+  await sleep(1800);
+  $("#footSh").classList.remove("on");                               /* 门缝底下的脚影没了 */
+  doorLight(true,false);lapDim(.45);
+  if(AC&&S.sound)lampCrackle();
+  await sleep(1700);
+  fpLine("#fplines","门外没有人。",true);
+  await sleep(1500);
+  /* 面前这块屏幕灭了 */
+  lapDim(0);powerThud();
+  bk.style.transition="none";bk.style.opacity="1";
+  roomOn=false;
+  await sleep(2400);
+  /* 黑玻璃里：你的后脑勺，和椅子后面那个人 */
+  vw=window.innerWidth||960;vh=window.innerHeight||540;W=Math.max(240,Math.round(vw/2));H=Math.max(200,Math.round(vh/2));
+  cv.width=W;cv.height=H;cv.style.transition="";cv.style.transform="";
+  herClose(cv.getContext("2d"),W,H,-.4,1.15);
+  fps.style.display="none";
+  r.classList.remove("glass");r.classList.add("lit");
+  r.style.transition="none";r.style.opacity="0";r.style.display="block";
+  await sleep(60);
+  bk.style.opacity="0";
+  r.style.transition="opacity 3s";r.style.opacity="1";
+  await sleep(4200);
+  cv.style.transformOrigin="60% 38%";
+  cv.style.transition="transform 4.6s cubic-bezier(.45,0,.85,.35)";
+  cv.style.transform="scale(1.3)";                                   /* 慢慢凑近 */
+  setTimeout(function(){if(AC&&S.sound)closeBreath();},1300);
+  /* 最后那一秒半：她的头，又朝你歪过来一点。然后黑 */
+  setTimeout(function(){
+    var t0=performance.now();
+    (function lean(now){
+      var q=Math.min(1,(now-t0)/1400);q=q*q*(3-2*q);
+      herClose(cv.getContext("2d"),W,H,-.4-.16*q,1.15);
+      if(q<1&&r.style.display!=="none")setTimeout(function(){lean(performance.now());},90);
+    })(t0);
+  },2900);
+  await sleep(4700);
+  bk.style.opacity="1";r.style.display="none";r.classList.remove("lit");
+  await sleep(2600);
+  var cards=$("#fpsCards"),ct=$("#cardT");
+  cards.classList.add("on");
+  ct.textContent="早安，阿伟。";ct.classList.add("on");
+  if(master&&AC)master.gain.setValueAtTime(S.sound?0.45:0,AC.currentTime);
+  say("早安。");
+  await sleep(3600);
+  cards.classList.remove("on");
+  await sleep(1100);
+  showEndCard(S.endOverride||"end1");
+}
 /* ================= 开机 ================= */
 var echoIco=$("#icoEcho");
 if(LOOP.runs>=2){
@@ -5337,6 +5886,7 @@ function boot(){
   (function step(){
     if(i<steps.length){
       bar.style.width=steps[i][0]+"%";pct.textContent=steps[i][0]+"%";msg.textContent=steps[i][1];
+      if(i===2)flickerText($("#loadmsg"),"正在想起那 399 个人是怎么睡着的",95);
       i++;
       setTimeout(step,i===3?3000:900);
     }else{
