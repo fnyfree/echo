@@ -320,6 +320,24 @@ button{font-family:inherit}
 #lcdLines{position:absolute;inset:0;pointer-events:none;z-index:9;overflow:hidden;display:none}
 #lcdLines i{position:absolute;top:0;bottom:0;width:1px}
 /* 假死机 */
+/* ===== 电脑来电 ===== */
+#callWin{position:fixed;z-index:950;width:min(300px,84vw);left:50%;top:22%;transform:translateX(-50%);display:flex;flex-direction:column}
+#callWin .cbody{background:#c0c0c0;padding:12px 12px 10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+#callWin .cav{width:84px;height:84px;background:#000;border:2px solid;border-color:#808080 #fff #fff #808080;display:flex;align-items:center;justify-content:center;color:#666;font-size:40px}
+#callWin .cname{font-weight:bold;font-size:15px}
+#callWin .csub{font-size:12.5px;color:#222}
+#callWin .cbtns{display:flex;gap:14px;margin-top:4px}
+#callWin .cbtns button{min-width:86px;height:30px;font-size:13px;color:#fff;border:2px solid;cursor:pointer}
+#callWin .cyes{background:#1f8b2c;border-color:#5fd06b #0b4a12 #0b4a12 #5fd06b}
+#callWin .cno{background:#b3141c;border-color:#f06a70 #5c0408 #5c0408 #f06a70}
+#callWin.ring{animation:callShake .5s steps(2) infinite}
+@keyframes callShake{0%{margin-left:-2px}50%{margin-left:2px}}
+#callWin.live .cbody{background:#000;color:#bbb}
+#callWin.live .cav{border-color:#222;background:#050505}
+#callWin.live .csub{color:#888}
+#callWin .snow{width:100%;height:120px;background:#000;display:none}
+#callWin.live .snow{display:block}
+#callWin.live .cav{display:none}
 #crashOv{position:fixed;inset:0;z-index:99990;display:none;touch-action:none}
 #crashOv.err{background:transparent;cursor:wait}
 #crashOv .errw{left:50%;top:42%;transform:translate(-50%,-50%);width:min(390px,92vw);display:flex}
@@ -1229,6 +1247,7 @@ var END_META={
 };
 function showEndCard(endKey){
   try{stopBreath();panicBreath(false);}catch(e){}
+  try{callStop();}catch(e){}
   var k=END_META[endKey]?endKey:"end1";
   var got={};
   try{got=JSON.parse(localStorage.getItem("echo_v2_endings")||"{}");}catch(e){got={};}
@@ -1261,6 +1280,7 @@ function resolveWait(){
     var wasIdle=S.idleStage||0;
     S.idleStage=0;
     var r=S.waitResolve;S.waitResolve=null;clearAllIdle();
+    S.waitsDone=(S.waitsDone||0)+1;try{callCheckWaits();}catch(e){}
     if(wasIdle>=1&&!S.finished){
       setTimeout(function(){herMsg("你还在。");},320);
     }
@@ -1704,6 +1724,7 @@ function renderSisDist(){
   var st=$("#sisSt");
   if(st){st.textContent="室外终端 · "+sisDistText();st.style.fontWeight=sisD()<=7?"bold":"normal";}
   var tl=$("#tmLoc");if(tl)tl.textContent=sisDistText();
+  try{callCheckSis();}catch(e){}
 }
 function startSisDist(){
   if(sisDistTimer)return;
@@ -4114,6 +4135,7 @@ function voxPlay(k,o){
   var pan=AC.createStereoPanner?AC.createStereoPanner():null;
   if(pan){pan.pan.value=clamp(o.pan||0,-1,1);g.connect(pan);pan.connect(master);}else g.connect(master);
   src.start(t);
+  if(o.cut&&o.cut<dur){var ce=t+o.cut;g.gain.setValueAtTime(o.vol||.3,ce-.35);g.gain.linearRampToValueAtTime(0,ce);try{src.stop(ce+.05);}catch(e){}return o.cut+(o.delay||0);}
   return dur+(o.delay||0);
 }
 /* ===== iPhone 静音键开着时 Web Audio 默认不出声：
@@ -4144,6 +4166,133 @@ function unlockIOSAudio(){
   document.addEventListener(ev,function(){unlockIOSAudio();if(AC&&AC.state!=="running"){try{AC.resume();}catch(e){}}},{capture:true,passive:true});
 });
 
+/* ===== 电脑来电：夜里安静到只剩风扇，突然「嘟嘟——嘟嘟——」两边耳朵一起炸起来 =====
+   一周目：刚聊两句，「未知」来电，接通是黑屏和电流杂音
+   二周目：妹妹离你很近时，「妹妹」来电，接通是笑声
+   三周目起：「阿伟 399」来电，接通是黑屏和喘气
+   不接、拒接都不影响任何一条线；任何结局都会把铃声和窗口一起关掉 */
+var CALL={on:false,ring:false,t:null,done:{},el:null,live:null,timer:null,cycles:0};
+function callRingOnce(){
+  if(!AC||!S.sound||!master)return;
+  var t=AC.currentTime+.02;
+  /* 一声「嘟嘟」：两个电子音叠成一个和弦，左右声道一前一后，听起来铺满两边 */
+  [[0,-.85],[.36,.85]].forEach(function(bp){
+    var t0=t+bp[0];
+    [[1046.5,0],[1318.5,.012]].forEach(function(f){
+      var o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();
+      o.type="square";o.frequency.value=f[0];o2.type="sine";o2.frequency.value=f[0]*2.003;
+      lp.type="lowpass";lp.frequency.value=4200;
+      g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.2,t0+.006);g.gain.setValueAtTime(.2,t0+.27);g.gain.linearRampToValueAtTime(0,t0+.3);
+      var g2=AC.createGain();g2.gain.value=.35;o2.connect(g2);g2.connect(g);
+      o.connect(lp);lp.connect(g);
+      var out=g;
+      if(AC.createStereoPanner){var pn=AC.createStereoPanner();pn.pan.value=bp[1];g.connect(pn);out=pn;
+        /* 另一边晚 14 毫秒再来一遍，轻一点 —— 宽 */
+        var d=AC.createDelay(.05);d.delayTime.value=.014;var dg=AC.createGain();dg.gain.value=.55;var pn2=AC.createStereoPanner();pn2.pan.value=-bp[1];
+        g.connect(d);d.connect(dg);dg.connect(pn2);pn2.connect(master);}
+      out.connect(master);
+      o.start(t0);o2.start(t0);o.stop(t0+.32);o2.stop(t0+.32);
+    });
+  });
+}
+function callStop(){
+  CALL.ring=false;clearTimeout(CALL.t);clearInterval(CALL.timer);
+  if(CALL.el){CALL.el.remove();CALL.el=null;}
+  CALL.on=false;
+}
+function callRingLoop(){
+  if(!CALL.ring)return;
+  if(S.finished){callStop();return;}
+  callRingOnce();CALL.cycles++;
+  if(CALL.cycles>=7){callMissed();return;}
+  CALL.t=setTimeout(callRingLoop,1900);
+}
+function callMissed(){
+  var who=CALL.who;callStop();
+  if(S.finished)return;
+  notify("回声ECHO","未接来电：「"+who+"」",4200);
+  logDiary("没有接「"+who+"」打来的视频电话，它自己挂断了");
+}
+function callIncoming(who,kind){
+  if(CALL.on||S.finished||CALL.done[kind])return;
+  var ov=$("#crashOv");
+  if(ov&&ov.style.display==="block"){setTimeout(function(){callIncoming(who,kind);},3000);return;}
+  CALL.done[kind]=true;CALL.on=true;CALL.who=who;CALL.kind=kind;CALL.cycles=0;
+  /* 先静一下，让屋里只剩风扇 */
+  hush(2600);
+  setTimeout(function(){
+    if(S.finished){callStop();return;}
+    var w=document.createElement("div");w.id="callWin";w.className="win ring";
+    w.innerHTML='<div class="tbar"><div class="tt">视频通话</div><div class="btns"><button class="wbtn cx">×</button></div></div>'+
+      '<div class="cbody"><div class="cav">?</div><canvas class="snow" width="150" height="60"></canvas>'+
+      '<div class="cname">'+escH(who)+'</div><div class="csub">邀请你进行视频通话…</div>'+
+      '<div class="cbtns"><button class="cyes">接听</button><button class="cno">拒绝</button></div></div>';
+    document.body.appendChild(w);CALL.el=w;
+    try{drag(w,w.querySelector(".tbar"));}catch(e){}
+    if(kind==="sis")w.querySelector(".cav").textContent="";
+    w.querySelector(".cyes").addEventListener("click",function(){callAnswer();});
+    w.querySelector(".cno").addEventListener("click",function(){callDecline();});
+    w.querySelector(".cx").addEventListener("click",function(){callDecline();});
+    logDiary("电脑突然响起视频来电，来电人：「"+who+"」");
+    CALL.ring=true;callRingLoop();
+  },2400);
+}
+function callDecline(){
+  var who=CALL.who;callStop();
+  if(!S.finished)logDiary("拒接了「"+who+"」的视频电话");
+}
+function callSnow(cv){
+  var x=cv.getContext("2d"),im=x.createImageData(cv.width,cv.height),d=im.data;
+  for(var i=0;i<d.length;i+=4){var v=Math.random()*(CALL.kind==="sis"?70:150);d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}
+  x.putImageData(im,0,0);
+}
+async function callAnswer(){
+  if(!CALL.el)return;
+  CALL.ring=false;clearTimeout(CALL.t);
+  var w=CALL.el,kind=CALL.kind,who=CALL.who;
+  w.classList.remove("ring");w.classList.add("live");
+  w.querySelector(".cbtns").style.display="none";
+  var sub=w.querySelector(".csub"),t0=Date.now(),cv=w.querySelector(".snow");
+  function tick(){var s2=Math.floor((Date.now()-t0)/1000);sub.textContent="通话中 00:"+(s2<10?"0":"")+s2;if(cv)callSnow(cv);}
+  tick();CALL.timer=setInterval(tick,90);
+  logDiary("接起了「"+who+"」的视频电话。画面是黑的");
+  hush(12000);
+  var dur=0;
+  if(kind==="first"){
+    /* 一周目：只有电流和老电视的沙沙声，像有人拿着话筒，不说话 */
+    dur=voxPlay("amb",{radio:1,vol:1.1,rate:1.15,cut:6})||0;
+    voxPlay("tv_buzz",{vol:.5,delay:.6});voxPlay("zap",{vol:.35,delay:2.8});
+    staticBurst(.22);setTimeout(function(){if(CALL.el)staticBurst(.18);},1700);setTimeout(function(){if(CALL.el)staticBurst(.25);},3900);
+    dur=Math.min(Math.max(dur,4.5),6.5);
+  }else if(kind==="sis"){
+    /* 二周目：她在电话那头笑，很近，两只耳朵里都是 */
+    staticBurst(.12);
+    dur=voxPlay("laugh",{radio:1,vol:1.5,rate:.9,delay:.5,cut:6})||0;
+    dur=Math.max(4,dur);
+  }else{
+    /* 三周目起：399 号打过来的，只有喘气 */
+    staticBurst(.1);
+    dur=voxPlay("breath_m",{radio:1,vol:2.4,rate:.95,delay:.4,cut:5.4})||0;
+    dur=Math.max(4,dur);
+  }
+  await sleep(dur*1000);
+  if(!CALL.el||S.finished){callStop();return;}
+  clearInterval(CALL.timer);sub.textContent="对方已挂断";
+  staticBurst(.15);
+  await sleep(1300);
+  callStop();
+}
+/* 什么时候打来 */
+function callCheckWaits(){
+  if(S.finished||!S.opened)return;
+  if(S.waitsDone===2){
+    if(LOOP.runs<=1)setTimeout(function(){callIncoming("未知","first");},rnd(1800,3200));
+    else if(LOOP.runs>=3)setTimeout(function(){callIncoming("阿伟 399","399");},rnd(1800,3200));
+  }
+}
+function callCheckSis(){
+  if(LOOP.runs===2&&S.ph>=3&&sisD()<=7&&!S.finished)setTimeout(function(){callIncoming("妹妹","sis");},rnd(2500,5000));
+}
 /* ===== 假死机：先弹一个程序错误，然后整个屏幕黑掉，黑屏上她自己打字 ===== */
 function errBeep(){
   if(!AC||!S.sound)return;
@@ -4517,7 +4666,7 @@ function armFinale(){
 }
 async function shutdown(){
   if(S.finished)return;
-  S.finished=true;
+  S.finished=true;try{callStop();}catch(e){}
   S.finaleArmed=false;
   renderChips([]);
   inp.disabled=true;
@@ -5226,6 +5375,14 @@ if(location.hash==="#sleep"){
   document.body.appendChild(jgS);
   jgS.addEventListener("click",function(){jgS.remove();initAudio();if(AC&&AC.state==="suspended")AC.resume();
     S.opened=true;S.ph=4;if(!S.ownSaid)S.ownSaid=prevSaid()||"我想回家";$("#bootHint").style.display="none";shutdown();},{once:true});
+}
+if(/^#call[123]$/.test(location.hash)){
+  var cn=+location.hash.charAt(5),jgC=document.createElement("div");jgC.id="jumpGate";
+  jgC.innerHTML="<div>测试：第 "+cn+" 周目的来电<br><b>点一下开始（会突然很响）</b></div>";
+  document.body.appendChild(jgC);
+  jgC.addEventListener("click",function(){jgC.remove();initAudio();if(AC&&AC.state==="suspended")AC.resume();
+    $("#bootHint").style.display="none";
+    setTimeout(function(){callIncoming(["未知","妹妹","阿伟 399"][cn-1],["first","sis","399"][cn-1]);},1500);},{once:true});
 }
 if(location.hash==="#sis"){
   var jgW=document.createElement("div");jgW.id="jumpGate";
