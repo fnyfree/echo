@@ -1,6 +1,6 @@
 # 回声ECHO · 实录音效素材（全部 CC0 1.0 公共领域）
 
-v3/index.html 里的 `VOX.src` 字典内嵌了 8 个实录音效（base64 MP3，22.05 kHz 单声道）。
+v3/index.html 里的 `VOX.src` 字典内嵌了 10 个实录音效（base64 MP3，22.05 kHz 单声道）。
 这里是它们的独立文件、来源与许可证，以及从原料重新生成的脚本。可商用、无需署名。
 
 ## 文件 ↔ 来源 ↔ 用途
@@ -15,13 +15,16 @@ v3/index.html 里的 `VOX.src` 字典内嵌了 8 个实录音效（base64 MP3，
 | final/wood_crack.mp3 | wood_crack | novincode/atomcut-library · opengameart-35-wooden-crackshitsdestructions · qubodup | crack01-mp3.m4a | 399 结局：血留在屏幕上时的木板破裂（与 sp_break1 相隔 0.26 s） |
 | final/glass_ng.mp3 | glass_ng | EternityForest/Free-SFX · rubberduck/BreakingFalling | bfh1_glass_breaking_01.opus | 二周目聊天屏幕裂开 |
 | final/breath_m.mp3 | breath_m | EternityForest/Free-SFX · Owlish/Sound Effects Pack/Human | breath-male.opus | 男主喘息（无缝循环），startBreath/stopBreath 沿用 |
+| final/zap.mp3 | zap | wyzowl/sfx-kit（CC0 1.0） | sounds/mechanical/mechanical-lock-light.wav | 【电流】门灯滋啦 / 灯泡炸灭（与合成的锯齿波叠加） |
+| final/tv_buzz.mp3 | tv_buzz | wyzowl/sfx-kit（CC0 1.0） | sounds/notifications/notification-failure-knock.wav | 【老式电视机电流】明显的雪花声里叠一下，最多 3 秒一次 |
 
 ## 处理（voice_lab5.py）
 - 全部：归一化，22.05 kHz 单声道，MP3 48 kbps（breath_m 32 kbps，amb 64 kbps 源→48 kbps）
 - sis_call：降调 0.7×（重采样慢放）+ 低通 3.2 kHz + 短混响（去掉刺耳）
 - amb：低通 7 kHz，取 13.5 s 做尾首交叉淡化成无缝循环
 - wood_crack：取前 1.8 s
-- breath_m：取 6 s，0.8 s 交叉淡化成无缝循环
+- breath_m：取 6 s，0.8 s 交叉淡化成无缝循环。游戏里平时切成单口按呼吸节奏放（稍慢、稍轻），只有看楼下慌的时候整段循环
+- zap / tv_buzz：48 kHz 原件 → 22.05 kHz 单声道，峰值 -8 dB（同你试听时的调小版），ffmpeg 转 MP3 48 kbps
 
 ## 重新生成
 脚本链：voice_lab.py → voice_lab2/3/4.py（候选实验与试听页）→ voice_lab5.py（最终 8 个 WAV）→ Chrome + lamejs 转 MP3。
