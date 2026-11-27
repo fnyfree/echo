@@ -96,8 +96,8 @@ button{font-family:inherit}
 .popup .pbtns{display:flex;justify-content:center;gap:10px;padding:0 14px 14px}
 .wbtn.big{width:auto;min-width:76px;height:24px;font-size:12.5px;line-height:18px;padding:0 10px}
 #notif{position:fixed;right:12px;bottom:44px;width:280px;background:#ffffe1;border:2px solid;border-color:#dfdfdf #808080 #808080 #dfdfdf;
-  box-shadow:2px 2px 0 rgba(0,0,0,.4);padding:10px 12px;font-size:12.5px;z-index:70;transform:translateY(160%);transition:transform .5s}
-#notif.on{transform:none}
+  box-shadow:2px 2px 0 rgba(0,0,0,.4);padding:10px 12px;font-size:12.5px;z-index:70;transform:translateY(calc(100% + 64px));visibility:hidden;transition:transform .5s,visibility 0s .5s}
+#notif.on{transform:none;visibility:visible;transition:transform .5s}
 #notif b{display:block;margin-bottom:4px;font-size:12.5px}
 #notif .nt{color:#333;line-height:1.6}
 
