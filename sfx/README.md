@@ -17,6 +17,9 @@ v3/index.html 里的 `VOX.src` 字典内嵌了 10 个实录音效（base64 MP3�
 | final/breath_m.mp3 | breath_m | EternityForest/Free-SFX · Owlish/Sound Effects Pack/Human | breath-male.opus | 男主喘息（无缝循环），startBreath/stopBreath 沿用 |
 | final/zap.mp3 | zap | wyzowl/sfx-kit（CC0 1.0） | sounds/mechanical/mechanical-lock-light.wav | 【电流】门灯滋啦 / 灯泡炸灭（与合成的锯齿波叠加） |
 | final/tv_buzz.mp3 | tv_buzz | wyzowl/sfx-kit（CC0 1.0） | sounds/notifications/notification-failure-knock.wav | 【老式电视机电流】明显的雪花声里叠一下，最多 3 秒一次 |
+| final/murmur.mp3 | murmur | Freesound 701052 Oniric Voices · IENBA（CC0） | sfx/fs/701052.mp3 | 【背景】含糊的碎碎念，29.8 s 无缝循环，替换原来的 amb，开停时机不变（加载失败时退回 amb） |
+| final/bh_wh.mp3 | bh_wh | Freesound 377743 indistinctwhispering · BlueSiren（CC0） | sfx/fs/377743.mp3 | 【别回头】取 1.67 s 一口耳语，偏左；原来的 TTS「别回头」压到很小垫在下面 |
+| final/sis_scream.mp3 | sis_scream | Freesound 705194 cut-off scream · doctorsex（CC0） | sfx/fs/705194.mp3 | 【妹妹】贴脸撞窗那一下的尖叫，取 1.57 s，降一点调、低通 4.6 kHz 去刺耳 |
 
 ## 处理（voice_lab5.py）
 - 全部：归一化，22.05 kHz 单声道，MP3 48 kbps（breath_m 32 kbps，amb 64 kbps 源→48 kbps）
@@ -25,6 +28,10 @@ v3/index.html 里的 `VOX.src` 字典内嵌了 10 个实录音效（base64 MP3�
 - wood_crack：取前 1.8 s
 - breath_m：取 6 s，0.8 s 交叉淡化成无缝循环。游戏里平时切成单口按呼吸节奏放（稍慢、稍轻），只有看楼下慌的时候整段循环
 - zap / tv_buzz：48 kHz 原件 → 22.05 kHz 单声道，峰值 -8 dB（同你试听时的调小版），ffmpeg 转 MP3 48 kbps
+
+## 本轮（v3）其他调整
+- 妹妹在楼下喊时，男主慌乱喘气临时压到 0.12，2.2 s 后回到 0.42；sis_call 音量 1.6（原来被喘气盖住）
+- 347346（傻瓜那句）和 779213（笑声）暂未接入，等确认用哪一段、放在哪个黑屏
 
 ## 重新生成
 脚本链：voice_lab.py → voice_lab2/3/4.py（候选实验与试听页）→ voice_lab5.py（最终 8 个 WAV）→ Chrome + lamejs 转 MP3。
