@@ -126,6 +126,8 @@ button{font-family:inherit}
 #iosNote .hd{display:flex;justify-content:space-between;font-weight:600;font-size:14.5px}
 #iosNote .hd i{font-style:normal;font-weight:400;font-size:12.5px;color:rgba(60,60,67,.6)}
 @media (prefers-color-scheme:dark){#iosNote{background:rgba(44,44,46,.84);color:#fff}#iosNote .hd i{color:rgba(235,235,245,.6)}}
+@keyframes sendPulse{0%,100%{box-shadow:0 0 0 0 rgba(0,0,128,0)}50%{box-shadow:0 0 0 2px rgba(0,0,128,.55)}}
+#send.ownPulse{animation:sendPulse 1.4s ease-in-out infinite}
 #send{width:64px;background:#c0c0c0;border:2px solid;border-color:#dfdfdf #808080 #808080 #dfdfdf;font-size:12.5px;cursor:pointer;color:#000}
 #status{flex:none;font-size:11px;color:#555;padding:2px 9px 8px;min-height:20px}
 #status .dots::after{content:"";animation:dots 1.2s steps(4) infinite}
@@ -2116,8 +2118,40 @@ function ownTurnStart(){
   inp.dataset.ph=inp.placeholder;inp.placeholder="";
   try{inp.focus({preventScroll:true});}catch(e){try{inp.focus();}catch(e2){}}
   ownCaret();
+  $("#send").classList.add("ownPulse");
+  ownNagStart();
+}
+/* 一个字都不打：先「……你在吗？」，然后一直问「为什么不说话？」，越问越快，后面连标点都没了。一打字就停 */
+var NAG={t:null,n:0,typed:false,quiet:0,last:0};
+function ownNagStart(){
+  clearTimeout(NAG.t);NAG.n=0;NAG.typed=false;NAG.quiet=0;NAG.last=Date.now();
+  NAG.t=setTimeout(ownNagTick,250);
+}
+function ownNagStop(){clearTimeout(NAG.t);NAG.t=null;}
+function ownNagText(n){
+  if(n===0)return "……你在吗？";
+  if(n<=3)return "为什么不说话？";
+  if(n<=6)return "为什么不说话";
+  if(n<=9)return "为什么不说话为什么不说话";
+  var s="",k=2+Math.min(4,Math.floor((n-9)/3));
+  for(var i=0;i<k;i++)s+="为什么不说话";
+  return n%4===3?s.slice(0,-2):s;
+}
+function ownNagTick(){
+  if(!S.typeOwn||S.finished||!S.waitResolve){ownNagStop();return;}
+  if(inp.value.trim()||OWN.comp){NAG.typed=true;}
+  if(NAG.typed){ownNagStop();return;}
+  var gap=NAG.n===0?6000:Math.max(1500,5200*Math.pow(.86,NAG.n-1));
+  if(Date.now()-NAG.last>=gap&&!S.herBusy){
+    NAG.last=Date.now();
+    herMsg(ownNagText(NAG.n));
+    if(NAG.n===1)logDiary("一个字都没打，小音开始一遍一遍地问为什么不说话");
+    NAG.n++;
+  }
+  NAG.t=setTimeout(ownNagTick,250);
 }
 function ownTurnEnd(){
+  ownNagStop();$("#send").classList.remove("ownPulse");
   S.typeOwn=false;
   if(inp.dataset.ph)inp.placeholder=inp.dataset.ph;
   ownCaret();
@@ -2911,6 +2945,7 @@ inp.addEventListener("keydown",function(e){if(!S.ghostTyping&&e.key==="Enter")se
 function armIdle(){
   clearAllIdle();
   S.idleStage=0;
+  if(S.typeOwn)return;
   /* 第1段：18秒不回 —— 敲玻璃试探，剧本原地死等，绝不替玩家发省略号！ */
   S.idleT1=setTimeout(function(){
     if(!S.waitResolve||S.finished)return;
@@ -3344,7 +3379,18 @@ window.addEventListener("resize",leakResize);
 function leakSurge(){
   if(!LEAK.on)return;
   LEAK.surgeT=2.2;
-  if(LEAK.riv.length<7)LEAK.next=Math.min(LEAK.next,.4);
+  if(LEAK.riv.length<LEAK_RIV_MAX)LEAK.next=Math.min(LEAK.next,.4);
+}
+var LEAK_RIV_MAX=15;
+/* 这一列（x）上，血迹下边缘在哪；还没晕到这一列就返回 null */
+function stainBottom(x){
+  var cx=LEAK.w*.5,cy=LEAK.h*.44,best=null,px=0,py=0;
+  for(var q=0;q<=90;q++){
+    var th=q/90*Math.PI,rr=stainR(th),nx=cx+rr*Math.cos(th),ny=cy+rr*Math.sin(th);
+    if(q&&((px-x)*(nx-x)<=0)&&px!==nx){var y=py+(ny-py)*(x-px)/(nx-px);if(best===null||y>best)best=y;}
+    px=nx;py=ny;
+  }
+  return best;
 }
 /* 血：从屏幕正中晕开，越来越大；画在所有窗口上面，挪窗口也不会露出一截断掉的液体 */
 function stainR(th){
@@ -3353,13 +3399,14 @@ function stainR(th){
   return LEAK.R*(.68+.5*n+.32*lobe);
 }
 function leakSpawn(){
-  var th=0,ok=false;
-  for(var tries=0;tries<14&&!ok;tries++){
-    th=rnd(.18,.82)*Math.PI;ok=true;
-    for(var i=0;i<LEAK.riv.length;i++){if(Math.abs(LEAK.riv[i].th-th)<.16){ok=false;break;}}
+  var cx=LEAK.w*.5,th=0,x=0,ok=false;
+  for(var tries=0;tries<20&&!ok;tries++){
+    th=rnd(.12,.88)*Math.PI;x=cx+stainR(th)*Math.cos(th)*rnd(.45,.97);ok=x>6&&x<LEAK.w-6;
+    for(var i=0;ok&&i<LEAK.riv.length;i++){if(Math.abs(LEAK.riv[i].x-x)<LEAK.riv[i].w0*.6+9){ok=false;}}
   }
-  var w0=LEAK.riv.length===0?rnd(14,20):(Math.random()<.3?rnd(9,13):rnd(4,8));
-  LEAK.riv.push({th:th,x:0,y0:0,len:2,v:0,vt:rnd(4,9)*Math.sqrt(w0/8),w0:w0,seed:Math.random()*1000,stall:rnd(.5,2),bulb:0,full:false});
+  if(!ok)return;
+  var w0=LEAK.riv.length===0?rnd(14,20):(Math.random()<.3?rnd(9,13):rnd(3.5,8));
+  LEAK.riv.push({th:th,x:x,y0:0,tip:null,len:2,v:0,vt:rnd(4,9)*Math.sqrt(w0/8),w0:w0,seed:Math.random()*1000,stall:rnd(.5,2),bulb:0,full:false});
 }
 function leakStart(){
   if(LEAK.on)return;LEAK.on=true;
@@ -3373,14 +3420,16 @@ function leakStart(){
 function leakStep(dt,t){
   var floor=LEAK.h,pool=LEAK.pool;
   if(LEAK.surgeT>0)LEAK.surgeT-=dt;
-  var Rmax=.8*Math.hypot(LEAK.w,LEAK.h)/2;
+  var Rmax=Math.min(.8*Math.hypot(LEAK.w,LEAK.h)/2,(LEAK.h*.9-LEAK.h*.44)/1.25);   /* 下面留出地方给血往下淌 */
   if(LEAK.R<Rmax)LEAK.R+=dt*(4.4+(LEAK.surgeT>0?13:0))*(1-.55*LEAK.R/Rmax);
   LEAK.next-=dt;
-  if(LEAK.next<=0&&LEAK.riv.length<7&&t>1.5){leakSpawn();LEAK.next=rnd(7,14);}
+  if(LEAK.next<=0&&LEAK.riv.length<LEAK_RIV_MAX&&t>1.5){leakSpawn();LEAK.next=rnd(3,7)*(LEAK.riv.length<5?1:1.4);}
   var cx=LEAK.w*.5,cy=LEAK.h*.44;
   LEAK.riv.forEach(function(R){
-    var rr=stainR(R.th);
-    R.x=cx+rr*Math.cos(R.th);R.y0=cy+rr*Math.sin(R.th)-R.w0*.6;   /* 顶端一直接在血迹边上，不会断开 */
+    /* x 不动；顶端压进这一列血迹的最低边里面一点，血迹往下长时一起往下，不会飘开 */
+    var sb=stainBottom(R.x);
+    if(sb===null){R.hide=true;return;}
+    R.hide=false;R.y0=sb-R.w0*.9;
     var col=clamp(Math.round(R.x/4),0,LEAK.cols-1);
     var maxLen=floor-pool[col]-R.y0+2;
     if(maxLen<4){R.len=Math.max(2,maxLen);R.full=true;return;}
@@ -3452,6 +3501,7 @@ function loopLeak(now){
   x.shadowColor="rgba(0,0,0,.5)";x.shadowBlur=4;x.shadowOffsetY=1;
   /* 2) 往下淌的几道 */
   LEAK.riv.forEach(function(R){
+    if(R.hide)return;
     var Lp=rivEdge(R,-1),Rp=rivEdge(R,1);
     x.beginPath();x.moveTo(Lp[0][0],Lp[0][1]);
     for(var i=1;i<Lp.length;i++)x.lineTo(Lp[i][0],Lp[i][1]);
@@ -3479,7 +3529,7 @@ function loopLeak(now){
   /* 5) 很淡的反光：液体是湿的、亮的，但不是彩虹色 */
   x.strokeStyle="rgba(255,180,180,.13)";x.lineWidth=1;
   LEAK.riv.forEach(function(R){
-    if(R.len<14)return;
+    if(R.hide||R.len<14)return;
     var Lp=rivEdge(R,-1);
     x.beginPath();
     for(var i=1;i<Lp.length-1;i++){var p=Lp[i];x.lineTo(p[0]+R.w0*.22,p[1]);}
