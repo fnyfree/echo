@@ -20,6 +20,9 @@ v3/index.html 里的 `VOX.src` 字典内嵌了 10 个实录音效（base64 MP3�
 | final/murmur.mp3 | murmur | Freesound 701052 Oniric Voices · IENBA（CC0） | sfx/fs/701052.mp3 | 【背景】含糊的碎碎念，29.8 s 无缝循环，替换原来的 amb，开停时机不变（加载失败时退回 amb） |
 | final/bh_wh.mp3 | bh_wh | Freesound 377743 indistinctwhispering · BlueSiren（CC0） | sfx/fs/377743.mp3 | 【别回头】取 1.67 s 一口耳语，偏左；原来的 TTS「别回头」压到很小垫在下面 |
 | final/sis_scream.mp3 | sis_scream | Freesound 705194 cut-off scream · doctorsex（CC0） | sfx/fs/705194.mp3 | 【妹妹】贴脸撞窗那一下的尖叫，取 1.57 s，降一点调、低通 4.6 kHz 去刺耳 |
+| final/witch_a.mp3 | witch_a | Freesound 347346 wicked witch battle sounds · mvVoiceActing（CC0） | sfx/fs/347346.mp3 | 【END 02 傻瓜】取 0–7.5 s，字幕「傻瓜，怎么真听妹妹的话呀。」跟着它出，替换 TTS |
+| final/witch_b.mp3 | witch_b | 同上 | sfx/fs/347346.mp3 | 【END 02】取 15.2–16.6 s，屏幕黑下去那一下先来这一声 |
+| final/laugh.mp3 | laugh | Freesound 779213 Creepy woman laughter with echo · Feveryfox（CC0） | sfx/fs/779213.mp3 | 【假死机黑屏】打完「……还有你身后那个。」停 0.9 s，从左后方很轻地笑，取前 6.2 s 带回声尾 |
 
 ## 处理（voice_lab5.py）
 - 全部：归一化，22.05 kHz 单声道，MP3 48 kbps（breath_m 32 kbps，amb 64 kbps 源→48 kbps）
@@ -31,7 +34,6 @@ v3/index.html 里的 `VOX.src` 字典内嵌了 10 个实录音效（base64 MP3�
 
 ## 本轮（v3）其他调整
 - 妹妹在楼下喊时，男主慌乱喘气临时压到 0.12，2.2 s 后回到 0.42；sis_call 音量 1.6（原来被喘气盖住）
-- 347346（傻瓜那句）和 779213（笑声）暂未接入，等确认用哪一段、放在哪个黑屏
 
 ## 重新生成
 脚本链：voice_lab.py → voice_lab2/3/4.py（候选实验与试听页）→ voice_lab5.py（最终 8 个 WAV）→ Chrome + lamejs 转 MP3。
