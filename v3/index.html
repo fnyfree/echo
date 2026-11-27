@@ -1489,13 +1489,7 @@ async function triggerDoorOpenEnding(){
     var pan=AC.createStereoPanner?AC.createStereoPanner():null;
     if(pan){pan.pan.value=0.85;pan.connect(master);}
     var dest=pan||master;
-    rattleLock();
-    /* 门轴低沉摩擦吱呀声 */
-    var o=AC.createOscillator(),g=AC.createGain();
-    o.type="sawtooth";o.frequency.setValueAtTime(148,t+.45);o.frequency.linearRampToValueAtTime(92,t+2.1);
-    var bp=AC.createBiquadFilter();bp.type="bandpass";bp.frequency.value=320;bp.Q.value=6;
-    g.gain.setValueAtTime(.001,t+.45);g.gain.linearRampToValueAtTime(.22,t+.7);g.gain.exponentialRampToValueAtTime(.001,t+2.2);
-    o.connect(bp);bp.connect(g);g.connect(dest);o.start(t+.45);o.stop(t+2.25);
+    rattleLock();                                                 /* 咔哒：锁拧开（门轴的吱呀换成下面的真实开门声） */
   }
   await sleep(650);
   SCREEN.style.display="none";$("#scan").style.display="none";sndBtn.style.display="none";
@@ -1506,7 +1500,7 @@ async function triggerDoorOpenEnding(){
   startBreath();
   fpLine("#fplines","咔哒。");
   await sleep(1600);
-  hingeCreak();voxPlay("door_open",{vol:.9});                     /* 真实开门声，和合成的门轴吱呀叠在一起 */
+  if(!voxPlay("door_open",{vol:1}))hingeCreak();                 /* 399 进门：真实开门声（录音没加载好才用合成的） */
   $("#roomAjar").style.opacity="1";
   $("#roomGlowDoor").src=ROOM_DOOR_GLOW_AJAR;
   doorLight(true,false);
@@ -1520,7 +1514,6 @@ async function triggerDoorOpenEnding(){
   fps.classList.remove("breath");
   stopBreath();panicBreath(false);                                /* 它进来了：喘气停掉（之前录音会一直喘到重新开始） */
   var bk=$("#fpBlack");
-  voxPlay("sp_break1",{vol:.95});setTimeout(function(){voxPlay("wood_crack",{vol:.75});},260);   /* 399 进来：屏幕裂开 */
   await goreBurst(bk);
   roomOn=false;
   bk.style.transition="opacity 1.6s";bk.style.opacity="1";
@@ -2400,7 +2393,9 @@ async function goreBurst(bk){
     function step(now){
       var t=(now-t0)/1000;
       goreStep(X,G,t);
-      if(!hit&&t>=.42){hit=true;goreGlass(X,G,W,H);if(AC)glassCrackAudio();
+      if(!hit&&t>=.42){hit=true;goreGlass(X,G,W,H);
+        if(AC&&!voxPlay("sp_break1",{vol:1}))glassCrackAudio();       /* 399 进来：屏幕破裂（录音） */
+        voxPlay("wood_crack",{vol:.8,delay:.26});                     /* 血留在屏幕上：木板破裂，和原来的血声叠在一起 */
         cv.style.transform="translate(3px,-2px)";setTimeout(function(){cv.style.transform="";},70);}
       if(t<.9)requestAnimationFrame(step);else done();
     }
@@ -3200,7 +3195,7 @@ function fractureChat(){
   if(S.finished)return;
   chatwin.classList.remove("fracture");void chatwin.offsetWidth;chatwin.classList.add("fracture","cracked");
   makeCrack();
-  staticBurst(.22);voxPlay("glass_ng",{vol:.85});                 /* 二周目：聊天屏幕裂开 */
+  if(!voxPlay("glass_ng",{vol:.9}))staticBurst(.22);             /* 二周目：聊天屏幕裂开（录音） */
   setTimeout(function(){chatwin.classList.remove("fracture");},1250);
   leakStart();
   if(coolOk("frac",40000))pushInterrupt("屏幕裂了吗？不是我弄的。是你看太久，它自己裂的 ♥");
@@ -4035,6 +4030,9 @@ function voxPlay(k,o){
     var ng=AC.createGain();ng.gain.setValueAtTime(0,t);ng.gain.linearRampToValueAtTime(.05,t+.06);
     ng.gain.setValueAtTime(.05,t+Math.max(.07,dur-.18));ng.gain.linearRampToValueAtTime(0,t+dur);
     ns.connect(bp);bp.connect(ng);ng.connect(g);ns.start(t);ns.stop(t+dur+.05);
+  }else if(o.lp){
+    var lp3=AC.createBiquadFilter();lp3.type="lowpass";lp3.frequency.value=o.lp;lp3.Q.value=.5;
+    src.connect(lp3);lp3.connect(g);
   }else src.connect(g);
   var pan=AC.createStereoPanner?AC.createStereoPanner():null;
   if(pan){pan.pan.value=clamp(o.pan||0,-1,1);g.connect(pan);pan.connect(master);}else g.connect(master);
@@ -4741,13 +4739,14 @@ async function climbWallAudio(){
     await sleep(intervals[i]);
   }
 }
-function slamJumpAudio(){
+function slamJumpAudio(thumpOnly){
   if(!AC||!S.sound)return;
   var t=AC.currentTime;
   var sub=AC.createOscillator(),sg=AC.createGain();
   sub.type="sine";sub.frequency.setValueAtTime(84,t);sub.frequency.exponentialRampToValueAtTime(19,t+.45);
   sg.gain.setValueAtTime(1.15,t);sg.gain.exponentialRampToValueAtTime(.001,t+.55);
   sub.connect(sg);sg.connect(master);sub.start(t);sub.stop(t+.6);
+  if(thumpOnly)return;
   [698,742,1088,1485,2210].forEach(function(f,idx){
     var o=AC.createOscillator(),g=AC.createGain();
     o.type="sawtooth";
@@ -4793,8 +4792,7 @@ async function knockRoll(){
   var gaps=[1300,1150,1000,850,720,600,500,410,340,280,230,190,160,140];
   for(var i=0;i<gaps.length;i++){
     if(!fps.classList.contains("on"))return;                      /* 原来写的是 S.finished，可这时游戏一定已经 finished，敲门一下都没响 */
-    voxPlay("knock",{vol:Math.min(1,.4+.045*i),rate:.94+Math.random()*.12});
-    heavyKnock(.22+.02*i);
+    if(!voxPlay("knock",{vol:Math.min(1,.5+.04*i),rate:.94+Math.random()*.12}))heavyKnock(.22+.02*i);
     if(i%3===2){fps.classList.add("flinch");setTimeout(function(){fps.classList.remove("flinch");},300);}
     await sleep(gaps[i]);
   }
@@ -4971,9 +4969,8 @@ async function fpsEnding(){
   lampBlackout=true;bulbZap(false);
   await sleep(150);
   yardState="closeB";lampBlackout=false;
-  dreadSting();
+  if(!voxPlay("sis_call",{vol:.6,rate:.76,lp:1700}))dreadSting();   /* 楼下的她：一声低低的声音（再降调、去掉刺耳的高频） */
   skyC.classList.add("hunt");setTimeout(function(){skyC.classList.remove("hunt");},280);
-  voxPlay("sis_call",{vol:.3,rate:.92});                         /* 楼下的她：一声低低的声音 */
   fpLine("#fplinesB","抬头了。",true);
   await sleep(2200);
   /* 第三拍 灯泡炸灭 -> 院子彻底空了！！死寂耳鸣 + 贴墙飞速往上爬 */
@@ -5005,7 +5002,7 @@ async function fpsEnding(){
   setTimeout(function(){sf.style.transition="opacity .18s";sf.style.opacity="0";},55);
   yardState="slam";slamStartT=skyT;
   try{localStorage.setItem("echo_v2_loop",JSON.stringify({runs:LOOP.runs,sawEnd:true,escaped:false}));}catch(e){}
-  slamJumpAudio();voxPlay("sis_call",{vol:.55});                  /* 贴脸那一瞬：她的声音 */
+  if(voxPlay("sis_call",{vol:1,rate:.8,lp:2100}))slamJumpAudio(true);else slamJumpAudio();   /* 贴脸那一瞬：她的声音（降调去刺耳），只留撞上来的低频闷响 */
   await sleep(320);
   /* 玻璃被撞出蛛网裂纹 */
   $("#glassCrack").classList.add("on");
