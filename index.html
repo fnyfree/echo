@@ -430,6 +430,8 @@ button{font-family:inherit}
 #reflect.lit canvas{filter:blur(1px) brightness(2.2) contrast(1.15);-webkit-filter:blur(1px) brightness(2.2) contrast(1.15)}
 #shotB.back{transition:transform 2.6s cubic-bezier(.32,.08,.24,1),opacity .55s;transform:translateX(-18%);opacity:0}
 #shotA.back{transition:transform 2.6s cubic-bezier(.32,.08,.24,1),opacity .55s;transform:translateX(0);opacity:1}
+body.noCursor,body.noCursor *{cursor:none !important}
+#blackout{position:fixed;inset:0;background:#000;z-index:55;opacity:0;pointer-events:none;transition:opacity .3s}
 
 @media (max-width:620px){
   #chatwin{left:3vw;top:4vh;transform:none;width:94vw;height:88svh}
@@ -5579,7 +5581,7 @@ var OKT={t:null,n:0,next:0};
 function okOne(b){
   var tm=b.querySelector(".tm");b.textContent="好";if(tm)b.appendChild(tm);
   b.dataset.ok="1";OKT.n++;
-  logDiary("今晚的回答改写成「好」"+OKT.n+"/"+S.tonightMe.length);
+  if(OKT.n===1)logDiary("今晚的回答，开始一条一条变成「好」");
   if(OKT.n>=S.tonightMe.length)logDiary("今晚的回答已全部归档。和前面 399 个一样");
 }
 function okTick(){
@@ -5674,8 +5676,8 @@ setInterval(function flickTick(){
   b.addEventListener("mouseleave",function(){clearTimeout(t);});
 })();
 /* 开机前在桌面上磨蹭：她等不了太久 */
-setTimeout(function(){if(!S.opened)$("#bootHint").textContent="↑ 打开。";},17000);
-setTimeout(function(){if(!S.opened)$("#bootHint").textContent="↑ 她在等。";},36000);
+setTimeout(function(){if(!S.opened)$("#bootHint").textContent=SLAM?"↑ 打开。":"↑ 打开。先戴耳机。";},17000);
+setTimeout(function(){if(!S.opened)$("#bootHint").textContent=SLAM?"↑ 她在等。":"↑ 她在等。耳机呢。";},36000);
 
 /* ===== 7) 玻璃上的人 =====
    她说「你身后那个，也在看你」。然后十几秒里，屏幕玻璃上慢慢映出一个站在你右后方的人。
@@ -5737,7 +5739,7 @@ function herClose(X,W,H,tilt,k){
   });
   X.fillStyle="rgba(255,255,255,.02)";for(var y=0;y<H;y+=3)X.fillRect(0,y,W,1);
 }
-/* 不贴脸版「回头」：黑屏 0.14 秒 → 黑玻璃里椅子后面那个人（一个全黑的轮廓，一点反光）0.42 秒 → 又黑 → 桌面回来了，像什么都没发生 */
+/* 不贴脸版「回头」：黑屏半秒 → 黑玻璃里椅子后面那个人（一个全黑的轮廓，一点反光）停将近两秒，够看清 → 又黑 → 桌面回来了，像什么都没发生。（上一版只停 0.42 秒，等于什么都没看见） */
 function nearReflectFlash(){
   if(S.finished)return;
   var r=$("#reflect"),cv=$("#reflectCv"),vw=window.innerWidth||960,vh=window.innerHeight||540;
@@ -5748,17 +5750,169 @@ function nearReflectFlash(){
   r.classList.remove("glass");r.classList.add("lit");
   r.style.transition="opacity .06s";r.style.opacity="";
   bk.style.transition="none";bk.style.opacity="1";
-  setTimeout(function(){bk.style.opacity="0";r.style.display="block";if(AC&&S.sound){staticBurst(.4);dreadSting();}},140);
-  setTimeout(function(){r.style.display="none";bk.style.opacity="1";r.classList.remove("lit");},560);
-  setTimeout(function(){bk.style.opacity="0";},720);
-  logDiary("身后那口呼吸之后，黑掉的屏幕上映出椅子后面的人（0.42 秒）");
+  setTimeout(function(){bk.style.opacity="0";r.style.display="block";if(AC&&S.sound){staticBurst(.4);dreadSting();}},500);
+  setTimeout(function(){r.style.display="none";bk.style.opacity="1";r.classList.remove("lit");},2400);
+  setTimeout(function(){bk.style.opacity="0";},2900);
+  logDiary("身后那口呼吸之后，黑掉的屏幕上映出椅子后面的人。他看清了");
 }
 
 /* ===== 8) 静默结局（不贴脸）=====
    她没有爬上来。窗顶垂下来的头发停住，又缩回去。
-   然后是三下很轻的敲门——不在窗户上，在你背后那扇门上。
-   你（不是你想）把头转回去：门关着，灯亮着，门口没有人。
-   面前这块屏幕灭了。黑玻璃里，映出椅子后面一直站着的那个人。 */
+   然后是三下敲门——不在窗户上，在他背后那扇门上。这一下是真的响。
+   他（不是他想）把头转回去：门关着。灯亮了。门开了一条缝。没有人说这件事。
+   面前这块屏幕灭了。六秒钟什么都不画：屏幕是真的黑，玻璃是真的会照出人。
+   然后黑玻璃里映出椅子后面一直站着的那个人。
+   再然后——不出结局卡。桌面回来，和一开始一模一样，除了时钟。《观察日记》自己摊开，
+   把今晚记下的关于他的一切，一行一行写给他看。最后一句，改口叫「你」。 */
+function dnote(s){return "["+realTimeStr().hm+"] "+((LOOP.runs>=2&&S.opened)?"他":"")+s;}
+function scrollDiary(){var b=$("#diaryTxt").parentElement;b.scrollTop=b.scrollHeight;}
+/* 敲门：不在窗户上。就在椅背后面，不到一米。干的，没有混响——是这个屋子里的声音 */
+function knockBehind(vol,x){
+  if(!AC||!S.sound)return;
+  var t=AC.currentTime+.05,pn=hrtfPanner(x||0,-.05,.62),i;
+  var out=AC.createGain();out.gain.value=vol;out.connect(pn);
+  var o=AC.createOscillator(),g=AC.createGain();                       /* 门板的低频：胸腔能感觉到的那一下 */
+  o.type="sine";o.frequency.setValueAtTime(118,t);o.frequency.exponentialRampToValueAtTime(42,t+.22);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(1.1,t+.006);g.gain.exponentialRampToValueAtTime(.001,t+.42);
+  o.connect(g);g.connect(out);o.start(t);o.stop(t+.45);
+  var o2=AC.createOscillator(),g2=AC.createGain();                     /* 木头：闷闷的「咚」 */
+  o2.type="triangle";o2.frequency.setValueAtTime(240,t);o2.frequency.exponentialRampToValueAtTime(96,t+.09);
+  g2.gain.setValueAtTime(.0001,t);g2.gain.linearRampToValueAtTime(.6,t+.004);g2.gain.exponentialRampToValueAtTime(.001,t+.2);
+  o2.connect(g2);g2.connect(out);o2.start(t);o2.stop(t+.22);
+  var n=Math.floor(AC.sampleRate*.04),nb=AC.createBuffer(1,n,AC.sampleRate),ch=nb.getChannelData(0);
+  for(i=0;i<n;i++)ch[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.2);        /* 指节碰上门板的那一下 */
+  var ns=AC.createBufferSource();ns.buffer=nb;
+  var bp=AC.createBiquadFilter();bp.type="bandpass";bp.frequency.value=560;bp.Q.value=1.2;
+  var g3=AC.createGain();g3.gain.value=.9;ns.connect(bp);bp.connect(g3);g3.connect(out);ns.start(t);
+}
+/* 桌面回来以后，任务栏上的时钟是他自己的时间。标签页的标题也是——一直走着 */
+function realClock(){
+  var d=new Date(),t=(d.getHours()<10?"0":"")+d.getHours()+":"+(d.getMinutes()<10?"0":"")+d.getMinutes();
+  clockEl.textContent=t;clockEl.classList.remove("bad");clockEl.title="";
+  if(!document.hidden)document.title=t;
+}
+function favRec(on){
+  var l=document.getElementById("favRec");
+  if(!on){if(l)l.remove();return;}
+  if(!l){l=document.createElement("link");l.id="favRec";l.rel="icon";l.type="image/svg+xml";document.head.appendChild(l);}
+  l.href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='4.2' fill='%23d01020'/%3E%3C/svg%3E";
+}
+function gapStr(s){
+  var m=Math.floor(s/60),h=Math.floor(m/60),d=Math.floor(h/24);
+  if(d>=1)return d+" 天 "+(h%24)+" 小时";
+  if(h>=1)return h+" 小时 "+(m%60)+" 分";
+  return m>=1?(m+" 分"):(Math.floor(s)+" 秒");
+}
+function onBeforeUnload(e){
+  e.preventDefault();e.returnValue="";
+  OBS.triedLeave=Date.now();
+  setTimeout(function(){                                              /* 一秒半以后页面还在：他留下了 */
+    if(OBS.triedLeave){OBS.triedLeave=0;if(!OBS.stayLogged&&!OBS.quietDone){OBS.stayLogged=true;logDiary("想走。没走成");}}
+  },1600);
+}
+function endQuiet(){
+  OBS.quietDone=true;S.quietDone=true;
+  window.removeEventListener("beforeunload",onBeforeUnload);           /* 看完了。想走就可以走了 */
+}
+/* 结局之后：桌面回来，日记摊开 */
+async function afterReturn(){
+  var i,win=$("#winNote"),box=$("#diaryTxt"),sc=SCREEN,head=[],lines=[],inHead=true,step,txt,bx,onShut,wBed,wNoise,wPen;
+  await sleep(1800);
+  $("#hangHair").style.display="none";
+  try{if(AC&&master)master.gain.setTargetAtTime(S.sound?0.45:0,AC.currentTime,.4);}catch(e){}
+  sc.style.display="";void sc.offsetWidth;sc.classList.remove("off","flick","ngflick","nervous");   /* 显像管重新亮起来 */
+  sc.style.filter="";                                                /* 关灯那一下把亮度压到了一成。灯要真的重新亮 */
+  wBed=$("#wallBed");wNoise=$("#wallNoise");
+  if(wBed)wBed.style.opacity="0";if(wNoise)wNoise.style.opacity="0"; /* 墙上的床影慢慢褪掉 */
+  wPen=$("#sisPen");if(wPen)wPen.style.opacity="0";
+  $("#scan").style.display="";$("#scan").classList.remove("deep");
+  $("#crtvg").style.display="";sndBtn.style.display="";
+  $("#camRed").style.opacity="0";$("#fpBlack").style.opacity="0";
+  favRec(true);                                                      /* 标签页上那个红点：还在录 */
+  await sleep(900);
+  if(AC&&S.sound)staticBurst(.35);
+  realClock();setInterval(realClock,15000);
+  logDiary("桌面回来了。和他进来的时候一模一样");
+  await sleep(2600);
+  /* 日记自己摊开。前面的记录一行一行写出来，像有人在他面前重新抄一遍 */
+  renderDiary();
+  txt=box.textContent.split("\n");
+  for(i=0;i<txt.length;i++){
+    if(inHead){head.push(txt[i]);if(/^-{6,}$/.test(txt[i]))inHead=false;}
+    else if(txt[i])lines.push(txt[i]);
+  }
+  win.style.left=Math.max(8,Math.round((innerWidth-Math.min(430,innerWidth*.9))/2))+"px";
+  win.style.top=Math.max(48,Math.round(innerHeight*.12))+"px";
+  box.textContent="";
+  OBS.closedDiary=false;
+  onShut=function(){OBS.closedDiary=true;};
+  bx=win.querySelector("[data-close]");bx.addEventListener("click",onShut);
+  openExWin("winNote");
+  await sleep(1700);
+  for(i=0;i<head.length;i++)box.textContent+=head[i]+"\n";
+  scrollDiary();
+  step=clamp(16000/Math.max(1,lines.length),140,720);
+  await sleep(1500);
+  for(i=0;i<lines.length;i++){
+    if(OBS.closedDiary)break;
+    box.textContent+=lines[i]+"\n";termTick();scrollDiary();
+    await sleep(step);
+  }
+  if(OBS.closedDiary){                                                /* 他把日记关了。那就不再写了 */
+    bx.removeEventListener("click",onShut);
+    REAL.diaryLines.push(dnote("他把日记关了"));
+    setTimeout(function(){if(!S.quietDone){try{if(AC&&master)master.gain.setTargetAtTime(S.sound?0.5:0,AC.currentTime,.1);}catch(e){}say("早安。");endQuiet();}},6000);
+    return;
+  }
+  await sleep(2200);
+  /* 接下来写的不是过去。是现在 */
+  var live=function(s,ms){
+    var l=dnote(s);REAL.diaryLines.push(l);
+    box.textContent+=l+"\n";termTick();scrollDiary();
+    return sleep(ms);
+  };
+  var mv0=ACT.last,px=ACT.mx>=0?ACT.mx:innerWidth/2,py=ACT.my>=0?ACT.my:innerHeight/2,br=bx.getBoundingClientRect();
+  OBS.tailMoved=false;OBS.tailClose=false;
+  var watch=function(e){
+    if(Math.hypot(e.clientX-px,e.clientY-py)>60)OBS.tailMoved=true;
+    if(e.clientX>br.left-70&&e.clientX<br.right+16&&e.clientY>br.top-12&&e.clientY<br.bottom+16)OBS.tailClose=true;
+  };
+  window.addEventListener("mousemove",watch,true);
+  await live("桌面回来了。",1700);
+  await live("还坐着。",900);
+  await sleep(5200);
+  window.removeEventListener("mousemove",watch,true);
+  if(OBS.closedDiary){bx.removeEventListener("click",onShut);endQuiet();return;}
+  if(OBS.tailClose)await live("想关掉这个。",1600);
+  else if(OBS.tailMoved)await live("动了。手还在鼠标上。",1600);
+  else await live("没有动。",1600);
+  if(OBS.closedDiary){bx.removeEventListener("click",onShut);endQuiet();return;}
+  await live("椅子后面，没有变。",2800);
+  await live("你不用回头。",2600);
+  bx.removeEventListener("click",onShut);
+  try{if(AC&&master)master.gain.setTargetAtTime(S.sound?0.5:0,AC.currentTime,.1);}catch(e){}
+  say("早安。");                                                       /* 桌面上没有任何东西在说话 */
+  await sleep(1200);
+  endQuiet();
+  keepCounting(win,box);
+}
+/* 他不走。日记就接着写：第几分钟了。切走再回来，也记 */
+function keepCounting(win,box){
+  var t0=Date.now(),hid=0,l;
+  setInterval(function(){
+    if(document.hidden||win.style.display!=="flex"||$("#endcard").classList.contains("on"))return;
+    l=dnote("还在。第 "+(Math.floor((Date.now()-t0)/60000)+1)+" 分钟。");
+    REAL.diaryLines.push(l);box.textContent+=l+"\n";termTick();scrollDiary();
+  },47000);
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden){hid=Date.now();return;}
+    if(hid&&Date.now()-hid>=8000&&win.style.display==="flex"){
+      l=dnote("离开了 "+Math.round((Date.now()-hid)/1000)+" 秒。又回来了");
+      REAL.diaryLines.push(l);box.textContent+=l+"\n";termTick();scrollDiary();
+    }
+    hid=0;
+  });
+}
 async function quietEnding(){
   var i,bk=$("#fpBlack"),r=$("#reflect"),cv=$("#reflectCv"),vw,vh,W,H;
   try{
@@ -5767,57 +5921,69 @@ async function quietEnding(){
   }catch(e){}
   await sleep(900);
   fpLine("#fplinesB","太安静了。");
+  logDiary("院子里空了。他不喘了，也不动了");
   await sleep(2800);
-  if(tinNode){try{tinNode.o.stop();}catch(e){}tinNode=null;}        /* 连耳鸣都停了 */
+  if(tinNode){try{tinNode.o.stop();}catch(e){}tinNode=null;}          /* 连耳鸣都停了 */
   await sleep(1300);
   HH.frozen=performance.now();
   await sleep(900);
   HH.retract=performance.now();
   if(AC&&S.sound)glassCreak();
+  logDiary("窗顶的头发缩回去了");
   await sleep(3000);
-  /* 三下很轻的敲门。不是窗户 */
-  if(AC)faceForward();
+  /* 三下敲门。不在窗户上，在他背后 */
+  if(AC&&S.sound){
+    if(master)master.gain.setTargetAtTime(.8,AC.currentTime,.05);
+    faceForward();
+  }
   for(i=0;i<3;i++){
-    if(AC&&S.sound)softKnock(.14,.02,1.7,AC.currentTime+.05,.55);
-    setTimeout(function(){fps.classList.add("flinch");setTimeout(function(){fps.classList.remove("flinch");},320);},40);
-    await sleep(i<2?1550:2100);
+    if(AC&&S.sound)knockBehind(.8+i*.14,i===1?-.14:.1);
+    fps.classList.add("flinch");setTimeout(function(){fps.classList.remove("flinch");},340);
+    logDiary(i===0?"他背后的门响了。不是窗户":(i===1?"又敲了一下。就在椅背后面":"第三下。他没有回头"));
+    await sleep(i<2?1750:2100);
   }
   fpLine("#fplinesB","背后。",true);
   await sleep(1700);
-  /* 头转回去——不是你想转 */
+  /* 头转回去——不是他想转 */
   shotB.classList.remove("enter");shotB.classList.add("back");
   shotA.classList.remove("leave");shotA.classList.add("back");
   roomOn=true;layoutRoom();loopRoom();
   await sleep(2900);
+  logDiary("他回头了。门关着");
   fpLine("#fplines","门关着。");
-  await sleep(1800);
-  $("#footSh").classList.remove("on");                               /* 门缝底下的脚影没了 */
+  await sleep(2600);
+  /* 灯亮了。门开了一条缝。没有人说这件事 */
+  $("#footSh").classList.remove("on");
   doorLight(true,false);lapDim(.45);
   if(AC&&S.sound)lampCrackle();
-  await sleep(1700);
-  fpLine("#fplines","门外没有人。",true);
   await sleep(1500);
+  $("#roomAjar").style.opacity="1";$("#roomGlowDoor").src=ROOM_DOOR_GLOW_AJAR;
+  logDiary("门开了一条缝。他没有动");
+  await sleep(5600);
+  logDiary("他看见门缝了");
+  fpLine("#fplines","门外没有人。",true);
+  await sleep(2400);
   /* 面前这块屏幕灭了 */
   lapDim(0);powerThud();
   bk.style.transition="none";bk.style.opacity="1";
   roomOn=false;
-  await sleep(2400);
-  /* 黑玻璃里：你的后脑勺，和椅子后面那个人 */
+  logDiary("屏幕灭了。黑玻璃里，他看见了自己。还有椅子后面那个");
+  await sleep(6000);                                                  /* 这六秒什么都不画 */
   vw=window.innerWidth||960;vh=window.innerHeight||540;W=Math.max(240,Math.round(vw/2));H=Math.max(200,Math.round(vh/2));
-  cv.width=W;cv.height=H;cv.style.transition="";cv.style.transform="";
   herClose(cv.getContext("2d"),W,H,-.4,1.15);
   fps.style.display="none";
   r.classList.remove("glass");r.classList.add("lit");
   r.style.transition="none";r.style.opacity="0";r.style.display="block";
-  await sleep(60);
+  if(AC&&S.sound)closeBreath(.8);
+  await sleep(80);
   bk.style.opacity="0";
-  r.style.transition="opacity 3s";r.style.opacity="1";
-  await sleep(4200);
+  r.style.transition="opacity 4.5s";r.style.opacity="1";
+  await sleep(5200);
   cv.style.transformOrigin="60% 38%";
-  cv.style.transition="transform 4.6s cubic-bezier(.45,0,.85,.35)";
+  cv.style.transition="transform 5.4s cubic-bezier(.45,0,.85,.35)";
   cv.style.transform="scale(1.3)";                                   /* 慢慢凑近 */
-  setTimeout(function(){if(AC&&S.sound)closeBreath();},1300);
-  /* 最后那一秒半：她的头，又朝你歪过来一点。然后黑 */
+  setTimeout(function(){if(AC&&S.sound)closeBreath();},1600);
+  /* 最后那一段：她的头，又朝他歪过来一点。然后黑 */
   setTimeout(function(){
     var t0=performance.now();
     (function lean(now){
@@ -5825,19 +5991,333 @@ async function quietEnding(){
       herClose(cv.getContext("2d"),W,H,-.4-.16*q,1.15);
       if(q<1&&r.style.display!=="none")setTimeout(function(){lean(performance.now());},90);
     })(t0);
-  },2900);
-  await sleep(4700);
+  },3100);
+  await sleep(5600);
   bk.style.opacity="1";r.style.display="none";r.classList.remove("lit");
+  logDiary("他看清了。然后屏幕黑了");
   await sleep(2600);
-  var cards=$("#fpsCards"),ct=$("#cardT");
-  cards.classList.add("on");
-  ct.textContent="早安，阿伟。";ct.classList.add("on");
-  if(master&&AC)master.gain.setValueAtTime(S.sound?0.45:0,AC.currentTime);
-  say("早安。");
-  await sleep(3600);
-  cards.classList.remove("on");
-  await sleep(1100);
-  showEndCard(S.endOverride||"end1");
+  if(AC)stopAllSound();
+  await afterReturn();
+}
+
+/* ================= 冷场层：不撒娇，只陈述 =================
+   原作的机制其实已经够了：她看得见他做的每一件事。问题在语气——每抓到一个动作，她都用撒娇的腔调解释一长串，
+   选项还替他喊「？！」，结尾再弹一张「已收集 1/5」。这一层不动骨架，只换四样东西：
+   1) 说话：她的每一句、每一个选项，改成短、平、确定的陈述（COLD / MECOLD 两张表）。
+   2) 记账：《观察日记》从彩蛋变成主线。记的不只是「他点了什么」，还有「他想了几秒」「差点点了哪一个」
+      「打那句话退格几次」「离开多久」。第三幕它会自己摊开一次。结局见上面。
+   3) 该响的地方要响：背后的三下敲门、黑屏里椅子后面的人（停得够久，看得清）。
+   4) 浏览器本身：标签页的标题、标签页上的录音红点、终局时浏览器自己弹的「离开此页面？」。 */
+var OBS={bootAt:Date.now(),almost:null,saidAlmost:false,cur:null,curText:"",curAt:0,curSec:0,prev:null,waitAt:0,
+  typeT0:0,typeKeys:0,typeBs:0,camAt:0,hidAt:0,tt:[],peekAt:0,peeked:false,muted:false,muteSaid:false,escSaid:false,
+  stillAt:0,stillLast:0,stillLogged:false,triedLeave:0,stayLogged:false,bu:false,quietDone:false,closedDiary:false,
+  tailMoved:false,tailClose:false,gap:"",gapSaid:false};
+var COLD=[
+  /* 第二幕：她知道他的事。不再自己拆穿，也不再夸他乖 */
+  [/^任务栏上的 02:47 是骗你的啦。$/,"02:47 不是你的时间。"],
+  [/^任务栏上的 02:47 是我最喜欢的时间。$/,"02:47 是我的时间。"],
+  [/现在其实是(.+?)……真乖，这么晚还一个人在屏幕前陪我。/,"你那边是$1。你一个人。"],
+  [/^虽然你那边现在是(.+?)……但别得意哦，等今晚真到了凌晨三点半，我还会来找你的。$/,"你那边是$1。到凌晨三点半，我再来。"],
+  [/^而且你连系统都开着深色模式……现在屋里没开大灯，很暗对不对？$/,"你屋里没开灯。"],
+  [/^而且你开着这么亮的浅色模式，把自己的脸照得好清楚呀，不怕窗外看见你吗？$/,"你的脸被屏幕照得很白。窗外看得见。"],
+  [/^你刚刚想打「(.+?)」又删掉了，对吧。$/,"你刚刚想打「$1」。删了。"],
+  [/^别删呀，犹豫的样子最可爱了。$/,"我看见了。"],
+  [/^刚才你按了 (\d+) 次退格键。跟女孩子说话不用这么紧张呀。$/,"你退格了 $1 次。"],
+  [/^手指在触控板上滑得好轻呀……你现在是不是窝着身子离屏幕特别近？$/,"你离屏幕很近。"],
+  [/^你右手一直握着鼠标没松开呢，手心出汗了吗？$/,"你的右手一直在鼠标上。"],
+  [/^对了，你桌上有两块屏幕对不对？别看旁边那块……我刚刚就是从那边走过来的。$/,"你旁边还有一块屏幕。别看那边。我刚从那边过来。"],
+  [/^你把窗口摆得这么偏，旁边留出来的桌面空位，是给谁站着看的？$/,"你把窗口挪开了。旁边空着一块。"],
+  [/^你呼吸的节奏变慢了一点点。隔着屏幕玻璃我也能数出来哦。$/,"你的呼吸慢下来了。"],
+  /* 第三、四幕 */
+  [/^手滑发错啦.*$/,"这条不是给你的。"],
+  [/^你刚才想说「(.+?)」，为什么删掉了？$/,"你刚才想说「$1」。删了。"],
+  [/^为什么……$/,"……"],
+  [/^为什么连看都不让我看一眼。$/,"你不让我看。"],
+  /* 她抓住他的每一个动作。原来每句都是撒娇加解释，现在只陈述 */
+  [/^看到我的观察日记啦？.*$/,"你翻得比我写得慢。"],
+  [/^翻女孩子的垃圾桶是不礼貌的哦.*$/,"卸载程序没有了。"],
+  [/^嘘……别把声音关小呀。.*$/,"把声音开回去。"],
+  [/^刚刚按复制啦？.*$/,"发给谁。"],
+  [/^居然复制粘贴敷衍我.*$/,"这不是你打的。"],
+  [/^刚刚在截图吗？.*$/,"翻相册的时候，数一下反光里有几个人。"],
+  [/^不用按保存呀.*$/,"不用保存。"],
+  [/^别按 F12.*$/,"关上。"],
+  [/^屏幕裂了吗？.*$/,"裂了。"],
+  [/^怎么突然不打字啦？手离开键盘了吗？$/,"你的手离开键盘了。"],
+  [/^你人呢？.*$/,"去哪了。"],
+  [/^……好吧。既然你已经睡着了.*$/,"睡了。"],
+  [/^妹妹，他睡熟了，直接破窗上来吧。$/,"他睡着了。上来吧。"],
+  [/^再关一次试试。$/,"再关。"],
+  [/^还记着窗户裂开的声音呀？.*$/,"玻璃是新的。够再裂一次。"],
+  [/^那早点休息好不好？我可以陪你到睡着。$/,"那早点睡。我陪你到睡着。"],
+  [/^不是监视呀。是看着。这两个词，差一个心。$/,"不是监视。是看着。"],
+  [/^先跟小音说晚安吧。.*$/,"先说晚安。"],
+  [/【会话锁定：她按住了你的鼠标】/,"【会话已锁定】"],
+  [/操作被小音笑眯眯地按住了。/,"操作被中止。"],
+  [/^导出完成。谢谢你的 400 天。$/,"导出完成。400 天。"],
+  /* 第二周目起 */
+  [/^欢迎回来呀\s*这是你第 (\d+) 次点开我了。$/,"你回来了。第 $1 次。"],
+  [/^我一直留着呢。每个字都在。$/,"我都留着。"],
+  [/^上次话还没说完你就关掉网页逃跑啦.*$/,"上次你没说完就走了。"],
+  [/^上次窗户玻璃被妹妹撞裂的时候.*$/,"上次玻璃裂了。你还是回来了。"],
+  [/^嘘，别那么凶嘛。.*$/,"你记得。那我不装了。"],
+  [/^按惯例，这一轮的契约信物也要收好哦——$/,"按惯例。这一轮的信物——"],
+  [/^别想着退回来哦.*$/,"别退。这是用你电脑的电做的定位器。"],
+  [/^拒收无效哦.*$/,"拒收无效。上一轮你签过了。"],
+  [/算上今晚，已经是第 (\d+) 天啦。你每重开一次，就离我们更近一点。/,"算上今晚，第 $1 天。每重开一次，你离我们近一点。"],
+  [/算上今晚，已经是第 (\d+) 天啦。/,"算上今晚，第 $1 天。"],
+  [/^嘴上防着我，手还是很诚实嘛\s*$/,"你收下了。"],
+  [/^「好」。嗯，阿伟真乖。$/,"「好」。"],
+  [/^你说那个光标不是你的？.*$/,"那个光标不是你的。它一直在。"],
+  [/^哎呀，连自己是 400 号都记住啦？$/,"你记得自己是 400 号。"],
+  [/^那你猜猜，399 号阿伟现在是在回收站里，还是在你家门外？$/,"399 号现在在回收站里。或者在你家门外。"],
+  [/^申请已提交。她想都没想就拒绝了。$/,"申请被拒绝。"]
+];
+/* 他自己说的话（选项）。不替他喊 */
+var MECOLD=[
+  [/刚才窗户玻璃碎了！！/,"刚才窗户玻璃碎了。"],
+  [/你怎么知道我的时间？！/,"你怎么知道。"],
+  [/别报我时间了！/,"别报了。"],
+  [/你在拖延时间等妹妹就位吧/,"你在等她。"],
+  [/你在查我电脑？/,"你在监视我。"],
+  [/少废话，放我出去/,"让我出去。"],
+  [/你刚刚撤回了什么？！/,"你撤回了什么。"],
+  [/谁在楼下？！/,"谁在楼下。"],
+  [/我不叫阿伟！/,"我不叫阿伟。"],
+  [/看看妹妹这回耍什么花样/,"看看她说什么。"],
+  [/我知道那是夺舍陷阱/,"我知道那是什么。"],
+  [/^！！$/,"……"],
+  [/离我远点/,"别过来。"],
+  [/别贴着我耳朵！！/,"别贴着我耳朵。"],
+  [/你们休想/,"你们走。"],
+  [/不是我打的！！/,"不是我打的。"],
+  [/把键盘还给我！！/,"把键盘还给我。"],
+  [/你一直在盯着我操作？/,"你一直在看。"],
+  [/不用撤回，我知道她在秋千那/,"不用撤回。"],
+  [/不收！把这颗心拿走！/,"不收。把这颗心拿走。"],
+  [/我拒签！/,"我拒签。"]
+];
+function coldIn(t,T){
+  var i;
+  t=String(t).replace(/♥|🥺|～|~/g,"");                                /* 只摘表情。「！！」「？？」不在这里动：前任玩家求救信里的「！！」是他的恐慌，留着 */
+  for(i=0;i<T.length;i++)t=t.replace(T[i][0],T[i][1]);
+  return t;
+}
+function cold(t){return (typeof t==="string"&&t)?coldIn(t,COLD):t;}
+function meCold(t){return (typeof t==="string"&&t)?coldIn(t,MECOLD):t;}
+if(!SLAM){
+/* 她的话、他的选项、系统通知、第一视角的字，全都从这几个函数过 */
+herMsg=(function(o){return function(t,e){return o(cold(t),e);};})(herMsg);
+addRow=(function(o){return function(cls,html,tm,extra){if(cls==="her")html=cold(html);return o(cls,html,tm,extra);};})(addRow);
+renderChips=(function(o){return function(list){return o((list||[]).map(meCold));};})(renderChips);
+notify=(function(o){return function(a,b,ms){return o(a,cold(b),ms);};})(notify);
+divider=(function(o){return function(t){return o(cold(t));};})(divider);
+fpLine=(function(o){return function(id,t,red){return o(id,cold(t),red);};})(fpLine);
+say=(function(o){return function(t){return o(cold(t));};})(say);
+popup=(function(o){return function(a,b,c){return o(a,cold(b),c);};})(popup);
+logDiary=(function(o){return function(a){return o(cold(a));};})(logDiary);
+/* 日记开头的「进入时间」：原作写的是打开日记那一刻。应该是他进来的那一刻 */
+var ENTERHM=(function(){var r=realTimeStr();return "进入时间："+r.wk+" "+r.per+" "+r.hm;})();
+renderDiary=(function(o){return function(){
+  var r=o.apply(this,arguments),box=$("#diaryTxt");
+  if(box&&LOOP.runs<2)box.textContent=box.textContent.replace(/进入时间：[^\n]*/,ENTERHM);
+  return r;
+};})(renderDiary);
+/* 有几句话，她要想很久才说。「正在输入…」亮着，一个字都没有 */
+var HOLD={"……对，抱歉。399 号才叫阿伟。":3600,"你不让我看。":2200,"我想看看你。":8000,"睡觉时间到了。":5000};
+herType=(function(o){return function(t,opt){
+  var h=HOLD[cold(t)];
+  if(h&&!S.finished){S.herBusy=true;setStatus(true);return sleep(h).then(function(){S.herBusy=false;return o(cold(t),opt);});}
+  return o(cold(t),opt);
+};})(herType);
+
+/* ===== 2) 记账 ===== */
+/* 开机前就写明：戴耳机。没有耳机，身后那些声音都只是很轻的杂音（原作到第四幕才说，那时候已经晚了） */
+$("#bootHint").textContent+="　戴耳机。";
+setTimeout(function(){var h=$("#bootHint");if(!S.opened&&h.textContent.indexOf("戴耳机")<0)h.textContent+="　戴耳机。";},0);
+/* 进这间屋子多久，才点开我 */
+boot=(function(o){return function(){
+  var s=Math.round((Date.now()-OBS.bootAt)/1000),was=S.opened,r=o.apply(this,arguments);
+  if(!was&&s>=4)logDiary("进这间屋子 "+s+" 秒，才点开我");
+  return r;
+};})(boot);
+/* 选项：鼠标在哪一个上面停过、停了多久，最后点的是不是它 */
+waitUser=(function(o){return function(){OBS.waitAt=Date.now();return o();};})(waitUser);
+(function(){
+  var box=$("#chips");
+  function fin(){
+    if(!OBS.cur)return;
+    OBS.curSec=(Date.now()-OBS.curAt)/1000;
+    if(OBS.curSec>=.6)OBS.prev={t:OBS.curText,sec:OBS.curSec,at:Date.now()};
+    OBS.cur=null;
+  }
+  box.addEventListener("mouseover",function(e){
+    var c=e.target.closest(".chip");if(!c||OBS.cur===c)return;
+    fin();OBS.cur=c;OBS.curText=c.textContent;OBS.curAt=Date.now();OBS.curSec=0;
+  });
+  box.addEventListener("mouseleave",fin);
+  box.addEventListener("click",function(e){
+    var c=e.target.closest(".chip"),w,P,txt;
+    if(!c)return;
+    if(OBS.cur===c)OBS.curSec=(Date.now()-OBS.curAt)/1000;
+    w=Math.round((Date.now()-OBS.waitAt)/1000);P=OBS.prev;txt=c.textContent;
+    if(P&&P.t!==txt&&Date.now()-P.at<12000){
+      OBS.almost={a:P.t,b:txt};
+      logDiary("鼠标在「"+P.t+"」上停了 "+P.sec.toFixed(1)+" 秒。最后点了「"+txt+"」");
+    }else if(OBS.curSec>=3)logDiary("在「"+txt+"」上停了 "+OBS.curSec.toFixed(1)+" 秒，才点下去");
+    else if(w>=5&&w<17)logDiary("想了 "+w+" 秒。回了「"+txt+"」");
+    OBS.prev=null;OBS.cur=null;
+  },true);
+})();
+/* 第三幕等他选的时候，她把这件事说出来。不解释她是怎么看见的 */
+setInterval(function(){
+  if(OBS.saidAlmost||!OBS.almost||!S.opened||S.finished||S.finaleArmed||S.ph<3||S.herBusy||!S.waitResolve||dreadBusy())return;
+  OBS.saidAlmost=true;
+  pushInterrupt("刚才你想说的是「"+OBS.almost.a+"」。");
+  setTimeout(function(){if(!S.finished)pushInterrupt("没关系。最后都是「好」。");},300);
+},700);
+/* 那句「你自己说」：打了多久，退格几次 */
+ownTurnStart=(function(o){return function(){OBS.typeT0=Date.now();OBS.typeKeys=0;OBS.typeBs=0;return o();};})(ownTurnStart);
+window.addEventListener("keydown",function(e){if(S.typeOwn&&!S.ghostTyping){OBS.typeKeys++;if(e.key==="Backspace")OBS.typeBs++;}},true);
+ownCapture=(function(o){return function(v){
+  var r=o(v),s;
+  if(OBS.typeKeys){s=Math.round((Date.now()-OBS.typeT0)/1000);logDiary("打这句话用了 "+s+" 秒"+(OBS.typeBs?"，退格 "+OBS.typeBs+" 次":""));}
+  OBS.typeKeys=0;
+  return r;
+};})(ownCapture);
+/* 摄像头那一下：在两个按钮之间停了多久 */
+function camNote(yes){
+  var s=Math.round((Date.now()-OBS.camAt)/1000);
+  if(s>=6)logDiary("在「"+(yes?"允许":"拒绝")+"」上停了 "+s+" 秒");
+}
+camAsk=(function(o){return function(){OBS.camAt=Date.now();return o();};})(camAsk);
+camAllow=(function(o){return function(){camNote(true);return o();};})(camAllow);
+/* 拒绝：她不哭。先不说话 */
+camDeny=async function(){
+  if(S.finished)return;
+  var red=$("#camRed");
+  camNote(false);
+  red.style.transition="opacity 1.4s";red.style.opacity=".32";
+  hush(11000);
+  await sleep(3200);
+  await herType("……");
+  await sleep(900);
+  await herType("你不让我看。");
+  await sleep(1300);
+  redFlash();setTimeout(function(){redFlash();},260);
+  setTimeout(camShatter,380);
+  await sleep(450);
+  chatCrumble();
+  await sleep(2600);
+  red.style.transition="opacity 6s";red.style.opacity=".12";
+  await herType("那我自己过来看。");
+  glassGhostIn();
+};
+/* 切走：标签页的标题一分钟比一分钟不对。回来：记下他离开了多久 */
+document.addEventListener("visibilitychange",function(){
+  if(!S.opened||S.finished||S.ph<2)return;
+  if(document.hidden){
+    OBS.hidAt=Date.now();
+    OBS.tt.push(setTimeout(function(){if(document.hidden)document.title="小音：他在看别的";},12000));
+    OBS.tt.push(setTimeout(function(){if(document.hidden)document.title="小音：我数到三";},30000));
+    OBS.tt.push(setTimeout(function(){if(document.hidden)document.title="小音：三";},48000));
+    return;
+  }
+  OBS.tt.forEach(clearTimeout);OBS.tt=[];
+  if(OBS.hidAt&&Date.now()-OBS.hidAt>=5000)logDiary("离开了 "+Math.round((Date.now()-OBS.hidAt)/1000)+" 秒。又回来了");
+  OBS.hidAt=0;
+});
+/* 把声音关了 */
+sndBtn.addEventListener("click",function(){
+  if(!S.opened||S.finished)return;
+  if(!S.sound){
+    if(OBS.muted)return;
+    OBS.muted=true;logDiary("把声音关了");
+    if(S.ph>=2&&!OBS.muteSaid&&!S.finaleArmed){OBS.muteSaid=true;pushInterrupt("听不见了吗。");}
+  }else if(OBS.muted){OBS.muted=false;logDiary("又把声音打开了");}
+},false);
+/* Esc */
+function cstNote(t,ms){
+  var e=$("#cst"),old=e.textContent;
+  e.textContent=t;e.classList.add("bad");
+  setTimeout(function(){if(e.textContent===t)e.textContent=old;},ms||2600);
+}
+window.addEventListener("keydown",function(e){
+  if(e.key!=="Escape"||OBS.escSaid||!S.opened||S.finished||S.ph<3||S.finaleArmed)return;
+  OBS.escSaid=true;logDiary("按了 Esc");cstNote("Esc 没有用。",2600);
+},true);
+/* 「别动。」：这十几秒看不见光标，屋里的东西也都不见了——桌面、任务栏、图标，只剩这个窗口浮在黑里。
+   敲门和黑屏里那个人都在这片黑里发生，然后桌面才淡回来。他动没动，记下来 */
+behindYou=(function(o){return function(){
+  var r=o(),ov=$("#blackout"),z0=chatwin.style.zIndex,t0=Date.now(),off;
+  OBS.stillAt=Date.now();OBS.stillLast=ACT.last;OBS.stillLogged=false;
+  if(!ov){ov=document.createElement("div");ov.id="blackout";SCREEN.appendChild(ov);}      /* 挂在桌面容器里面：和窗口在同一个层级体系里，窗口才能浮在它上面 */
+  off=function(){
+    var d=Math.max(0,14500-(Date.now()-t0));                             /* 没声音的时候这段很短：黑屏至少留够 */
+    setTimeout(function(){ov.style.opacity="0";chatwin.style.zIndex=z0;},d);
+  };
+  chatwin.style.zIndex=56;ov.style.opacity="1";
+  if(r&&r.then)r.then(off,off);else off();
+  setTimeout(function(){ov.style.opacity="0";chatwin.style.zIndex=z0;},22000); /* 保险 */
+  document.body.classList.add("noCursor");
+  setTimeout(function(){
+    document.body.classList.remove("noCursor");
+    if(!OBS.stillLogged&&S.opened&&!S.finished){
+      OBS.stillLogged=true;
+      logDiary(ACT.last!==OBS.stillLast?"她说别动。他动了":"她说别动。他没动");
+    }
+  },5200);
+  return r;
+};})(behindYou);
+/* 第三幕，等他选的时候：日记自己摊开一次，九秒。他做什么，它就写什么 */
+setInterval(function(){
+  var win,r,W,H,x,L,R,live,bx,shut,onClose;
+  if(OBS.peeked||!OBS.peekAt||Date.now()<OBS.peekAt||S.finished||!S.opened)return;
+  if(S.ph>=4||S.finaleArmed||getComputedStyle($("#win2")).display!=="none"){OBS.peeked=true;return;}
+  if(S.herBusy||dreadBusy()||document.hidden||innerWidth<720)return;
+  win=$("#winNote");r=chatwin.getBoundingClientRect();W=Math.min(380,innerWidth*.9);H=380;
+  L=r.left;R=innerWidth-r.right;
+  x=L>=R?Math.max(8,L-W-16):Math.min(innerWidth-W-8,r.right+16);           /* 哪边空就摆哪边；摆不下就压住聊天窗一个角 */
+  OBS.peeked=true;
+  win.style.width=W+"px";
+  win.style.left=x+"px";win.style.top=clamp(r.top,54,Math.max(54,innerHeight-H-60))+"px";
+  renderDiary();openExWin("winNote");
+  logDiary("把日记摊开，给他看了几秒");
+  live=setInterval(function(){if(!S.finished)renderDiary();},900);
+  shut=function(){clearInterval(live);$("#winNote").style.display="none";$("#winNote").style.width="";};
+  bx=win.querySelector("[data-close]");
+  onClose=function(){logDiary("他自己把日记关了");shut();};
+  bx.addEventListener("click",onClose);
+  setTimeout(function(){bx.removeEventListener("click",onClose);shut();},9500);
+},1000);
+/* 第四幕：标签页上多一个红点。她开口说「录制中」的时候，浏览器自己也知道 */
+dreadPhase=(function(o){return function(n){
+  o(n);
+  if(n===3&&!OBS.peekAt)OBS.peekAt=Date.now()+15000;
+  if(n===4)favRec(true);
+};})(dreadPhase);
+/* 终局：他想关网页，浏览器自己会问他一句。他留下了——记下来 */
+armFinale=(function(o){return function(){
+  var r=o();
+  if(!OBS.bu){OBS.bu=true;window.addEventListener("beforeunload",onBeforeUnload);}
+  return r;
+};})(armFinale);
+/* 走的时候记下时间。回来的时候，她算得出来 */
+window.addEventListener("pagehide",function(){if(S.opened)try{localStorage.setItem("echo_v2_left",String(Date.now()));}catch(e){}});
+if(LOOP.runs>=2){
+  try{
+    var obsLt=+localStorage.getItem("echo_v2_left");
+    if(obsLt&&Date.now()-obsLt>90000)OBS.gap="你离开了 "+gapStr((Date.now()-obsLt)/1000)+"。";
+  }catch(e2){}
+  if(OBS.gap){
+    var obsD0=SCRIPT[0].dyn;
+    SCRIPT[0].dyn=function(){var a=obsD0();if(OBS.gapSaid)return a;OBS.gapSaid=true;return [OBS.gap].concat(a);};
+  }
+}
+/* 看完了以后，双击那个图标，才看得到结局卡（echoIco 要到下一段才赋值，所以这里直接取） */
+$("#icoEcho").addEventListener("dblclick",function(){
+  if(S.quietDone&&!$("#endcard").classList.contains("on"))showEndCard(S.endOverride||"end1");
+});
 }
 /* ================= 开机 ================= */
 var echoIco=$("#icoEcho");
